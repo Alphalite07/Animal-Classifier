@@ -5,14 +5,12 @@ pandas>=1.5
 soundfile>=0.12
 librosa>=0.10
 matplotlib>=3.7
-streamlit>=1.30
-plotly>=5.20
 # Deep learning (recommended; code degrades to sklearn baseline if absent)
 torch>=2.0
 torchaudio>=2.0
 # Embedding search (optional accelerator; NumPy cosine index is the fallback)
 faiss-cpu>=1.7
-# API (optional)
+# API + web app (python run.py serves FastAPI + the React bundle in web/)
 fastapi>=0.100
 uvicorn>=0.29
 requests>=2.28

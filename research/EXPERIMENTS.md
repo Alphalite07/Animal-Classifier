@@ -10,7 +10,7 @@
 | E6 | Temperature scaling (val-fitted, T≥0.25 policy) | Simulated SmallCNN val/test | T=0.25 (floor); ECE 0.242→0.250, Brier 0.473→0.500 | **Negative** on tiny val fold (n=40); AURC 0.034; no 5–10% risk threshold attainable → 0.55 abstention retained only as placeholder, must be re-derived on real data |
 | E7 | McNemar RF vs SmallCNN | — | Not computed: models evaluated on non-identical splits; paired test requires shared OOF predictions | Logged as pending; `mcnemar_test` implemented + unit-tested |
 | E8 | Foundation-model probing (Perch 2.0/SurfPerch/AVES) | — | Not run: Perch requires TF/Hoplite stack unavailable in this env; documented with verified references | Pending real-data phase |
-| E9 | Real-data benchmark (Watkins/OpenWhistle/DCLDE) | — | **Not run** — no real audio in this environment; ingestor + grouped CV ready | Superseded by E10–E13 |
+| E9 | Real-data benchmark (Watkins/OpenWhistle/DCLDE) | — | Previously "not run"; ingestor + grouped CV ready | Superseded by E10–E13 (OpenWhistle run; Watkins/DCLDE still not run) |
 | E10 | **Real audio**: OpenWhistle review-sample (480 clips, 189 sessions, 96 kHz, CC BY 4.0), RF grouped 5-fold CV | Real | Bal-acc 0.633, macro-F1 0.633, ECE 0.030, Brier 0.451 | Real benchmark established |
 | E11 | **Real leakage diagnostic** (RF) | Real | Grouped bal-acc 0.633 vs random 0.663 → **gap +2.99 pp** (audit passed) | Much smaller than synthetic miniature (13.25 pp) and Frey species task (41 pp bal-acc gap) |
 | E12 | **Real ablations** SmallCNN grouped CV | Real | log-mel 0.613 → +time-roll **0.650** (helps!); PCEN 0.615 (≈log-mel) | **Reverses E4** (time-roll hurt synthetic); PCEN mixed-negative synthetic (E3) → neutral real. Synthetic ablations do not transfer |

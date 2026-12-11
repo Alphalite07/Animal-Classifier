@@ -7,7 +7,15 @@
 - **Status:** synthetic signals for pipeline validation and controlled
   ablation ONLY. Not recordings; never mixed with real data.
 
-## Real-data sources (ingestion supported, not bundled)
+## Real benchmark used (OpenWhistle, CC BY 4.0)
+- **Source:** OpenWhistle review-sample via `scripts/fetch_openwhistle.py`;
+  manifest at `data/manifests/real_benchmark_manifest.csv` (clips gitignored).
+- **Contents:** 480 clips, 189 sessions, 96 kHz native, whistle vs noise;
+  session-grouped 5-fold CV. Results in `research/RESULTS_TABLE.md`.
+- **Status:** the real-data benchmark — reported separately from the
+  simulated suite above, never mixed.
+
+## Other real-data sources (ingestion supported, not bundled)
 | Source | Citation / DOI | Access |
 |---|---|---|
 | Watkins Marine Mammal Sound Database | Sayigh et al. 2016, doi:10.1121/2.0000358 | Academic/personal; credit required; commercial prohibited; ~15k clips, >60 spp., 148+ tapes in Frey subset |

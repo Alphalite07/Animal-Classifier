@@ -17,7 +17,18 @@ Here's the whole idea in plain English — no research jargon required.
    burst-pulse / ocean noise). The winning vote wins, and the vote share is
    the confidence.
 
-## Quickstart (10 lines)
+## In the app (no code)
+
+```bash
+python run.py        # then open http://localhost:8000
+```
+
+Drop a recording (500 MB+ hydrophone files stream fine), click a sample, or
+use **Slow Down to Hear Dolphins (0.25×)** to hear whistles that sit above
+human hearing. **Simple** mode is the default; the **Research** toggle adds
+DSP controls, exact telemetry, and Raven Pro export.
+
+## Quickstart in code (10 lines)
 
 ```python
 from models.beginner_model import SimpleDolphinClassifier

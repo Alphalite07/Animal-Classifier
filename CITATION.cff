@@ -12,10 +12,13 @@ keywords:
   - leakage-proof evaluation
 repository-code: "https://github.com/Alphalite07/Animal-Classifier"
 date-released: 2026-12-12
-version: 0.2.0
+version: 0.3.0
 abstract: >-
   Research platform for dolphin call-type classification and acoustic
   similarity search with session-grouped (leakage-proof) evaluation,
-  calibration and selective classification. Bundled benchmarks are
-  simulated; real-data ingestion targets the Watkins Marine Mammal Sound
-  Database, OpenWhistle, and DCLDE 2022.
+  calibration and selective classification. Served by a streaming FastAPI
+  backend with a React workbench (Simple mode by default, Research toggle);
+  the beginner front door is SimpleDolphinClassifier. Benchmarks run on
+  simulated clips (pipeline validation) and real OpenWhistle audio
+  (480 clips / 189 sessions, session-grouped CV); Watkins and DCLDE remain
+  ingestion-supported only.

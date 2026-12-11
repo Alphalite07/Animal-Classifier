@@ -7,10 +7,19 @@ labelled recordings with session-grouped evaluation. **Not** a field
 deployment tool and **not** a species identifier.
 
 ## Training data (current build)
-Simulated benchmark signals only (`datasets/synthetic.py`). No real
-hydrophone recordings are included in this build; real-data ingestion is
-implemented (`scripts/fetch_real_data.py`) but no real corpus was available
-in the execution environment. **No dolphin performance is claimed.**
+Two tracks, never mixed:
+- **Simulated benchmark** (`datasets/synthetic.py`) — pipeline validation and
+  the built-in one-click samples only. **No dolphin performance is claimed**
+  from these.
+- **Real OpenWhistle** (CC BY 4.0): 480 clips / 189 sessions / 96 kHz native,
+  session-grouped 5-fold CV. Headline measured results — RandomForest
+  balanced accuracy 0.633, SmallCNN + time-roll **0.650**, foundation probe
+  0.535 (McNemar vs RF p = 0.0022, a negative result), leakage gap +2.99 pp.
+  See `research/RESULTS_TABLE.md` and `research/EXPERIMENTS.md` (E10–E13).
+
+The beginner front door is `SimpleDolphinClassifier`
+(`models/beginner_model.py`): folder-labelled `.wav` files in, streaming
+`predict_file` out — the logic behind the app's **Starter** preset.
 
 ## Sampling-rate limitation (critical)
 Default pipeline SR = 22,050 Hz (Nyquist 11,025 Hz). Real bottlenose

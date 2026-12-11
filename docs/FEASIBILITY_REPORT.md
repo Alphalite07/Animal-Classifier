@@ -52,9 +52,10 @@ evaluation/metrics.py         acc/P/R/F1 (macro+weighted+per-class), CM, ROC/PR-
                               ECE calibration, FPR, abstention, bootstrap CIs
 search_engine/index.py        cosine index (FAISS if available, NumPy fallback),
                               metadata filters, Recall@K / mAP
-frontend/app.py               Streamlit: classify, spectrogram, similar search, dashboards
-api/                          FastAPI stub (see api/main.py)
-tests/                        smoke tests
+web/                          React+Vite+TS+Tailwind workbench (Simple default, Research toggle)
+api/main.py                   streaming FastAPI service (chunked upload, SSE scan, windowed spec/clip)
+preprocessing/dsp.py          bandpass / spectrogram / Raven export helpers (moved from the retired frontend/)
+tests/                        smoke + streaming-API + beginner-model tests (24 passing)
 ```
 
 **Leakage prevention:** all splits group by recording session (`grouped_split`
