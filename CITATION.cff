@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this repository, please cite the software and the underlying references in research/REFERENCES.md."
+title: "Dolphin Acoustic Intelligence — Classification and Similarity Search Platform"
+type: software
+authors:
+  - family-names: "Dolphin Acoustic Intelligence contributors"
+license: MIT
+keywords:
+  - marine bioacoustics
+  - passive acoustic monitoring
+  - dolphin vocalizations
+  - leakage-proof evaluation
+repository-code: "https://github.com/Alphalite07/Animal-Classifier"
+date-released: 2026-12-12
+version: 0.2.0
+abstract: >-
+  Research platform for dolphin call-type classification and acoustic
+  similarity search with session-grouped (leakage-proof) evaluation,
+  calibration and selective classification. Bundled benchmarks are
+  simulated; real-data ingestion targets the Watkins Marine Mammal Sound
+  Database, OpenWhistle, and DCLDE 2022.

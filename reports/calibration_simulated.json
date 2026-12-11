@@ -1,0 +1,15 @@
+{
+  "T": 0.2500000441967978,
+  "ece_raw": 0.24211406558752055,
+  "ece_cal": 0.249977707862854,
+  "brier_raw": 0.4734498858451843,
+  "brier_cal": 0.4999106824398041,
+  "aurc": 0.03420806898801131,
+  "threshold_at_10pct_risk": {
+    "threshold": null,
+    "coverage": 0.0,
+    "selective_risk": null,
+    "target_risk": 0.1
+  },
+  "note": "T>=0.25 policy; fitted on val fold only"
+}

@@ -1,0 +1,15 @@
+{
+  "seed": 42,
+  "audio": {"sample_rate": 22050, "duration_sec": 2.0, "mono": true, "bandpass_hz": [100, 10000]},
+  "features": {"n_mels": 64, "n_fft": 1024, "hop_length": 512, "n_mfcc": 20},
+  "classes": ["whistle", "click", "burst_pulse", "ambient_noise"],
+  "class_notes": {
+    "whistle": "Narrowband frequency-modulated tonal contours, typically 1-20 kHz in bottlenose dolphins.",
+    "click": "Short broadband echolocation pulses (<1 ms), trains at variable inter-click intervals.",
+    "burst_pulse": "Rapid pulse bursts with harmonic/noisy structure; associated with social/agonistic contexts.",
+    "ambient_noise": "Unknown/other category: background ocean noise, vessel, rain, non-dolphin sound. Enables abstention."
+  },
+  "split": {"method": "grouped_by_recording_session", "test_size": 0.25, "val_size": 0.2},
+  "training": {"epochs": 25, "batch_size": 32, "lr": 0.001, "weight_decay": 0.0001, "use_focal_loss": false, "mixup_alpha": 0.2, "spec_augment": true, "early_stopping_patience": 6},
+  "abstention": {"confidence_threshold": 0.55, "note": "Below threshold the UI reports 'uncertain / abstain' instead of a forced label."}
+}

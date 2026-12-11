@@ -1,0 +1,14 @@
+{
+  "model": "small_cnn",
+  "seed": 42,
+  "classes": [
+    "whistle",
+    "click",
+    "burst_pulse",
+    "ambient_noise"
+  ],
+  "best_val_acc": 1.0,
+  "n_train": 160,
+  "n_val": 40,
+  "n_test": 40
+}

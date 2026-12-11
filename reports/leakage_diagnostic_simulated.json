@@ -1,0 +1,29 @@
+{
+  "grouped": {
+    "accuracy_mean": 0.8425,
+    "accuracy_sd": 0.265941722939444,
+    "balanced_accuracy_mean": 0.8425,
+    "balanced_accuracy_sd": 0.265941722939444,
+    "macro_f1_mean": 0.823073477501395,
+    "macro_f1_sd": 0.30440099661305253,
+    "n_folds_scored": 5
+  },
+  "random": {
+    "accuracy_mean": 0.975,
+    "accuracy_sd": 0.01559023911155807,
+    "balanced_accuracy_mean": 0.975,
+    "balanced_accuracy_sd": 0.015590239111558093,
+    "macro_f1_mean": 0.97491998581129,
+    "macro_f1_sd": 0.015656634240355127,
+    "n_folds_scored": 5
+  },
+  "audit": {
+    "n_folds": 5,
+    "violations": [],
+    "hash_violations": [],
+    "passed": true
+  },
+  "leakage_gap_accuracy_pp": 13.25,
+  "leakage_gap_balanced_pp": 13.25,
+  "protocol": "StratifiedGroupKFold by session vs StratifiedKFold random (Frey 2026)"
+}

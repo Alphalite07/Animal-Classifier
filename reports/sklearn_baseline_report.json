@@ -1,0 +1,63 @@
+{
+  "accuracy": 1.0,
+  "macro_f1": 1.0,
+  "weighted_f1": 1.0,
+  "ece": 0.16541666666666663,
+  "classes": [
+    "whistle",
+    "click",
+    "burst_pulse",
+    "ambient_noise"
+  ],
+  "confusion_matrix": [
+    [
+      10,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      10,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      10,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      10
+    ]
+  ],
+  "per_class_f1": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "classification_report": "               precision    recall  f1-score   support\n\n      whistle       1.00      1.00      1.00        10\n        click       1.00      1.00      1.00        10\n  burst_pulse       1.00      1.00      1.00        10\nambient_noise       1.00      1.00      1.00        10\n\n     accuracy                           1.00        40\n    macro avg       1.00      1.00      1.00        40\n weighted avg       1.00      1.00      1.00        40\n",
+  "roc_auc_macro": 1.0,
+  "pr_auc_macro": 1.0,
+  "per_class_fpr": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "abstention": {
+    "threshold": 0.55,
+    "coverage": 1.0,
+    "accuracy_when_answered": 1.0
+  },
+  "macro_f1_95ci": [
+    1.0,
+    1.0
+  ],
+  "n": 40
+}

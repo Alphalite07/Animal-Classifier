@@ -1,0 +1,21 @@
+# References
+
+1. Jones, B., Zapetis, M., Samuelson, M. M., & Ridgway, S. (2019). Sounds produced by bottlenose dolphins (Tursiops): a review of the defining characteristics and acoustic criteria of the dolphin vocal repertoire. *Bioacoustics*, 29(4). https://doi.org/10.1080/09524622.2019.1613265
+2. Erbe, C., & Wei, C. (2025). Odontocete Sounds. In *Handbook of Animal Vocalizations*. Springer. https://doi.org/10.1007/978-3-031-77022-7_4
+3. Erbe, C., Dunlop, R., Jenner, K. C. S., Jenner, M.-N. M., & McCauley, R. D. (2017). Review of Underwater and In-Air Sounds Emitted by Australian and Antarctic Marine Mammals. *Acoustics Australia*. https://doi.org/10.1007/s40857-017-0101-z
+4. Rankin, S., Archer, F., Keating, J. L., Oswald, J. N., & Oswald, M. (2017). Acoustic classification of dolphins in the California Current using whistles, echolocation clicks, and burst pulses. *Marine Mammal Science*. https://doi.org/10.1111/mms.12381
+5. Murphy, D. T., Ioup, E., Hoque, M. T., & Abdelguerfi, M. (2022). Residual Learning for Marine Mammal Classification. *IEEE Access*, 10. https://doi.org/10.1109/ACCESS.2022.3220735
+6. Olcay, A., White, P. R., Bull, J. M., Risch, D., Dell, B. L., & White, E. L. (2025). Sounds of the deep: How input representation, model choice, and dataset size influence underwater sound classification performance. *Journal of the Acoustical Society of America*, 157(4), 3017–3032. https://doi.org/10.1121/10.0036498
+7. Shiu, Y., Palmer, K. J., Roch, M. A., Fleishman, E., & Liu, X. (2020). Deep neural networks for automated detection of marine mammal species. *Scientific Reports*, 10. https://doi.org/10.1038/s41598-020-57549-y
+8. Merchan, F., et al. (2020). Bioacoustic Classification of Antillean Manatee Vocalization Spectrograms Using Deep Convolutional Neural Networks. *Applied Sciences*, 10(9), 3286. https://doi.org/10.3390/app10093286
+9. Di Nardo, F., De Marco, R., Lucchetti, A., & Scaradozzi, D. (2023). A WAV file dataset of bottlenose dolphin whistles, clicks, and pulse sounds during trawling interactions. *Scientific Data*, 10. https://doi.org/10.1038/s41597-023-02547-8
+10. Romeu, B., et al. (2021). Low-frequency sampling rates are effective to record bottlenose dolphins. *Royal Society Open Science*, 8(7). https://doi.org/10.1098/rsos.201598
+11. Sayigh, L. S., Daher, M. A., Allen, J., Gordon, H., Joyce, K., Stuhlmann, C., & Tyack, P. (2016). The Watkins Marine Mammal Sound Database: An online, freely accessible resource. *Proceedings of Meetings on Acoustics*, 27, 040013. https://doi.org/10.1121/2.0000358
+12. Frey, E. (2026). Recording session leakage inflates accuracy in marine mammal call classification. *EcoEvoRxiv* (preprint, not peer reviewed). https://doi.org/10.32942/x2p68x — RF species acc 97% random split → 74% tape-grouped (bal-acc 89%→49%); Perch 2.0 grouped bal-acc 69%.
+13. Mustun, F., Semenzin, C., Dessi, R., et al. (2026). OpenWhistle: A Large-Scale Longitudinal Dataset and Benchmark of Bottlenose Dolphin Vocalizations. arXiv:2609.34839. https://arxiv.org/abs/2609.34839 — ~180k whistles, 114 h, 8,354 expert-annotated; session-level splits; HF collection dolphinteam/neurips26-openwhistle.
+14. NOAA Pacific Islands Fisheries Science Center (2022). DCLDE 2022 Raw Passive Acoustic Data (HICEAS towed array, Oahu). https://doi.org/10.25921/e12p-gj65
+15. Burns, A., Harrell, L., van Merriënboer, B., Dumoulin, V., Hamer, J., & Denton, T. (2025). Perch 2.0 transfers 'whale' to underwater tasks. arXiv:2512.03219. https://arxiv.org/abs/2512.03219 — 1536-d embeddings, best few-shot transfer on DCLDE 2026/NOAA PIPAN/ReefSet vs BirdNET/AVES/SurfPerch/GMWM.
+16. Robinson, D., Miron, M., Hagiwara, M., et al. (2025). NatureLM-audio: an Audio-Language Foundation Model for Bioacoustics. arXiv:2411.07186. https://arxiv.org/abs/2411.07186
+17. Guo, C., Pleiss, G., Sun, Y., & Weinberger, K. Q. (2017). On calibration of modern neural networks. *ICML* — temperature scaling (fit T by NLL on held-out validation).
+18. Geifman, Y., & El-Yaniv, R. (2017). Selective classification for deep neural networks. *NeurIPS* — risk-coverage curve / AURC foundations.
+19. Traub, J., et al. (2024). Overcoming common flaws in the evaluation of selective classification systems. *NeurIPS* — AUGRC proposal; randomised-threshold critique (thresholds must be derived, not fixed).

@@ -1,0 +1,18 @@
+# Heavy / generated artifacts — never commit raw audio or big weights
+*.wav
+*.flac
+*.mp3
+data/raw/
+data/clips/
+checkpoints/*.pt
+checkpoints/*.pth
+checkpoints/*.bin
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+.pytest_cache/
+*.egg-info/
+docs/screenshots/*.png
+.DS_Store
