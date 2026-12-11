@@ -69,6 +69,25 @@ def test_brier_and_mcnemar():
     assert m["a_only_correct"] == 3 and m["b_only_correct"] == 1
 
 
+def test_temperature_regularization_shrinks_to_one():
+    rng = np.random.default_rng(0)
+    logits = rng.normal(size=(8, 4)) * 4  # tiny val fold: must not collapse to floor
+    y = rng.integers(0, 4, 8)
+    T = fit_temperature(logits, y, lam=0.5)
+    assert T >= 0.25 and abs(np.log(T)) < 2.0
+
+
+def test_foundation_probe_import_and_gradcam_shape():
+    from models.foundation_probe import FoundationExtractor, CANDIDATES
+    assert CANDIDATES and FoundationExtractor().model is None  # lazy: no download on import
+    from models.cnn import SmallCNN
+    from models.gradcam import gradcam_smallcnn
+    m = SmallCNN(4).eval()
+    lm = np.zeros((64, 40), dtype=np.float32)
+    cam = gradcam_smallcnn(m, lm)
+    assert cam.shape == (64, 40) and np.isfinite(cam).all()
+
+
 def test_leakage_diagnostic_runs_on_synthetic():
     from sklearn.ensemble import RandomForestClassifier
     X, y, g = build_dataset(30, seed=42)

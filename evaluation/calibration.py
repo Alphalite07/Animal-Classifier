@@ -19,11 +19,20 @@ def softmax(logits: np.ndarray, T: float = 1.0) -> np.ndarray:
     return e / e.sum(axis=1, keepdims=True)
 
 
-def fit_temperature(logits_val: np.ndarray, y_val: np.ndarray) -> float:
-    """Grid + golden refinement minimizing NLL on validation logits only."""
+def nll_of(logits, y) -> float:
+    p = softmax(logits, 1.0)
+    return float(-np.log(p[np.arange(len(y)), y] + 1e-12).mean())
+
+
+def fit_temperature(logits_val: np.ndarray, y_val: np.ndarray, lam: float = 0.05) -> float:
+    """Grid + golden refinement minimising NLL + lam*(log T)^2.
+
+    The mild ridge on log T shrinks toward T=1 when validation data are
+    scarce, preventing collapse to the search floor on small folds
+    (observed failure mode: T pinned at 0.25 on the simulated val fold)."""
     def nll(T):
         p = softmax(logits_val, T)
-        return float(-np.log(p[np.arange(len(y_val)), y_val] + 1e-12).mean())
+        return float(-np.log(p[np.arange(len(y_val)), y_val] + 1e-12).mean()) + lam * float(np.log(T) ** 2)
     grid = np.concatenate([[0.25, 0.5, 0.75], np.arange(1.0, 10.01, 0.25)])  # T<1 sharpens; excluded by design policy
     T = float(min(grid, key=nll))
     # local refinement

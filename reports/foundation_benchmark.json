@@ -1,0 +1,65 @@
+{
+  "status": "ok",
+  "model_id": "dolphinteam/OpenWhistle-Wav2Vec2.0-10pct",
+  "kind": "wav2vec2",
+  "n_params": 94381952,
+  "emb_dim": 768,
+  "latency_per_clip_s": 0.027506727973620096,
+  "n": 480,
+  "sessions": 189,
+  "native_sr": 96000,
+  "grouped_oof": {
+    "accuracy": 0.5354166666666667,
+    "balanced_accuracy": 0.5354166666666667,
+    "brier_score": 0.7072897723037214,
+    "macro_f1": 0.5353178410339005,
+    "weighted_f1": 0.5353178410339005,
+    "ece": 0.314619139333566,
+    "classes": [
+      "noise",
+      "whistle"
+    ],
+    "confusion_matrix": [
+      [
+        125,
+        115
+      ],
+      [
+        108,
+        132
+      ]
+    ],
+    "per_class_f1": [
+      0.5285412262156448,
+      0.5420944558521561
+    ],
+    "classification_report": "              precision    recall  f1-score   support\n\n       noise       0.54      0.52      0.53       240\n     whistle       0.53      0.55      0.54       240\n\n    accuracy                           0.54       480\n   macro avg       0.54      0.54      0.54       480\nweighted avg       0.54      0.54      0.54       480\n",
+    "roc_auc_macro": null,
+    "pr_auc_macro": null,
+    "auc_note": "y should be a 1d array, got an array of shape (480, 2) instead.",
+    "per_class_fpr": [
+      0.45,
+      0.4791666666666667
+    ],
+    "abstention": {
+      "threshold": 0.55,
+      "coverage": 0.9479166666666666,
+      "accuracy_when_answered": 0.5494505494505495
+    },
+    "macro_f1_95ci": [
+      0.48469200032376836,
+      0.5784005631691255
+    ],
+    "n": 480
+  },
+  "mcnemar_vs_rf": {
+    "a_only_correct": 90,
+    "b_only_correct": 137,
+    "discordant": 227,
+    "p_value": 0.00219428254379715,
+    "note": "exact two-sided binomial McNemar; p<0.05 significant at alpha=0.05"
+  },
+  "load_errors": [
+    "dolphinteam/AVES-OpenWhistle-Stage-2-320-100pct: ValueError: Unrecognized model in dolphinteam/AVES-OpenWhistle-Stage-2-320-100pct. Should have a `model_type` key in its config.json."
+  ]
+}

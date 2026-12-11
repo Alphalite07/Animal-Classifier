@@ -1,0 +1,153 @@
+{
+  "task": "OpenWhistle real binary whistle vs noise, SmallCNN grouped 5-fold CV",
+  "configs": [
+    {
+      "config": "logmel",
+      "mode": "log",
+      "time_roll": false,
+      "report": {
+        "accuracy": 0.6125,
+        "balanced_accuracy": 0.6125,
+        "brier_score": 0.48833257160341187,
+        "macro_f1": 0.6124932724526468,
+        "weighted_f1": 0.6124932724526467,
+        "ece": 0.10688922069966797,
+        "classes": [
+          "noise",
+          "whistle"
+        ],
+        "confusion_matrix": [
+          [
+            148,
+            92
+          ],
+          [
+            94,
+            146
+          ]
+        ],
+        "per_class_f1": [
+          0.6141078838174274,
+          0.6108786610878661
+        ],
+        "classification_report": "              precision    recall  f1-score   support\n\n       noise       0.61      0.62      0.61       240\n     whistle       0.61      0.61      0.61       240\n\n    accuracy                           0.61       480\n   macro avg       0.61      0.61      0.61       480\nweighted avg       0.61      0.61      0.61       480\n",
+        "roc_auc_macro": null,
+        "pr_auc_macro": null,
+        "auc_note": "y should be a 1d array, got an array of shape (480, 2) instead.",
+        "per_class_fpr": [
+          0.39166666666666666,
+          0.38333333333333336
+        ],
+        "abstention": {
+          "threshold": 0.55,
+          "coverage": 0.83125,
+          "accuracy_when_answered": 0.6340852130325815
+        },
+        "macro_f1_95ci": [
+          0.5633940347005316,
+          0.6520608561563253
+        ],
+        "n": 480
+      }
+    },
+    {
+      "config": "logmel+timeroll",
+      "mode": "log",
+      "time_roll": true,
+      "report": {
+        "accuracy": 0.65,
+        "balanced_accuracy": 0.65,
+        "brier_score": 0.42348336757208155,
+        "macro_f1": 0.6347759923187014,
+        "weighted_f1": 0.6347759923187014,
+        "ece": 0.049878205979863824,
+        "classes": [
+          "noise",
+          "whistle"
+        ],
+        "confusion_matrix": [
+          [
+            205,
+            35
+          ],
+          [
+            133,
+            107
+          ]
+        ],
+        "per_class_f1": [
+          0.7093425605536332,
+          0.5602094240837696
+        ],
+        "classification_report": "              precision    recall  f1-score   support\n\n       noise       0.61      0.85      0.71       240\n     whistle       0.75      0.45      0.56       240\n\n    accuracy                           0.65       480\n   macro avg       0.68      0.65      0.63       480\nweighted avg       0.68      0.65      0.63       480\n",
+        "roc_auc_macro": null,
+        "pr_auc_macro": null,
+        "auc_note": "y should be a 1d array, got an array of shape (480, 2) instead.",
+        "per_class_fpr": [
+          0.5541666666666667,
+          0.14583333333333334
+        ],
+        "abstention": {
+          "threshold": 0.55,
+          "coverage": 0.8895833333333333,
+          "accuracy_when_answered": 0.6768149882903981
+        },
+        "macro_f1_95ci": [
+          0.5897633598074038,
+          0.6865910116909933
+        ],
+        "n": 480
+      }
+    },
+    {
+      "config": "pcen",
+      "mode": "pcen",
+      "time_roll": false,
+      "report": {
+        "accuracy": 0.6145833333333334,
+        "balanced_accuracy": 0.6145833333333333,
+        "brier_score": 0.45418807616749046,
+        "macro_f1": 0.6090706182231203,
+        "weighted_f1": 0.6090706182231204,
+        "ece": 0.07350307131807009,
+        "classes": [
+          "noise",
+          "whistle"
+        ],
+        "confusion_matrix": [
+          [
+            176,
+            64
+          ],
+          [
+            121,
+            119
+          ]
+        ],
+        "per_class_f1": [
+          0.6554934823091247,
+          0.5626477541371159
+        ],
+        "classification_report": "              precision    recall  f1-score   support\n\n       noise       0.59      0.73      0.66       240\n     whistle       0.65      0.50      0.56       240\n\n    accuracy                           0.61       480\n   macro avg       0.62      0.61      0.61       480\nweighted avg       0.62      0.61      0.61       480\n",
+        "roc_auc_macro": null,
+        "pr_auc_macro": null,
+        "auc_note": "y should be a 1d array, got an array of shape (480, 2) instead.",
+        "per_class_fpr": [
+          0.5041666666666667,
+          0.26666666666666666
+        ],
+        "abstention": {
+          "threshold": 0.55,
+          "coverage": 0.80625,
+          "accuracy_when_answered": 0.6511627906976745
+        },
+        "macro_f1_95ci": [
+          0.5644018270423381,
+          0.654256443566652
+        ],
+        "n": 480
+      }
+    }
+  ],
+  "synthetic_counterparts": "PCEN synthetic acc 0.625 vs log 1.000 (E3); time-roll synthetic macro-F1 0.92->0.67 (E4)"
+}

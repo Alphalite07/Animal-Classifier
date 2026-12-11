@@ -1,0 +1,81 @@
+{
+  "task": "OpenWhistle review-sample binary whistle vs noise",
+  "n": 480,
+  "sessions": 189,
+  "native_sr": 96000,
+  "dataset_license": "CC BY 4.0 (dolphinteam/OpenWhistle-CNN)",
+  "leakage_diagnostic": {
+    "grouped": {
+      "accuracy_mean": 0.6329973774642792,
+      "accuracy_sd": 0.04545252341143933,
+      "balanced_accuracy_mean": 0.6325698364452164,
+      "balanced_accuracy_sd": 0.04581248924292996,
+      "macro_f1_mean": 0.6307862525315355,
+      "macro_f1_sd": 0.0464303103561939,
+      "n_folds_scored": 5
+    },
+    "random": {
+      "accuracy_mean": 0.6625,
+      "accuracy_sd": 0.04778060392158217,
+      "balanced_accuracy_mean": 0.6625,
+      "balanced_accuracy_sd": 0.04778060392158214,
+      "macro_f1_mean": 0.6611245284694758,
+      "macro_f1_sd": 0.04786234162696987,
+      "n_folds_scored": 5
+    },
+    "audit": {
+      "n_folds": 5,
+      "violations": [],
+      "hash_violations": [],
+      "passed": true
+    },
+    "leakage_gap_accuracy_pp": 2.95,
+    "leakage_gap_balanced_pp": 2.99,
+    "protocol": "StratifiedGroupKFold by session vs StratifiedKFold random (Frey 2026)"
+  },
+  "rf_grouped_oof": {
+    "accuracy": 0.6333333333333333,
+    "balanced_accuracy": 0.6333333333333333,
+    "brier_score": 0.4513671759259259,
+    "macro_f1": 0.6328169822145726,
+    "weighted_f1": 0.6328169822145727,
+    "ece": 0.0300208333333333,
+    "classes": [
+      "noise",
+      "whistle"
+    ],
+    "confusion_matrix": [
+      [
+        161,
+        79
+      ],
+      [
+        97,
+        143
+      ]
+    ],
+    "per_class_f1": [
+      0.6465863453815262,
+      0.6190476190476191
+    ],
+    "classification_report": "              precision    recall  f1-score   support\n\n       noise       0.62      0.67      0.65       240\n     whistle       0.64      0.60      0.62       240\n\n    accuracy                           0.63       480\n   macro avg       0.63      0.63      0.63       480\nweighted avg       0.63      0.63      0.63       480\n",
+    "roc_auc_macro": null,
+    "pr_auc_macro": null,
+    "auc_note": "y should be a 1d array, got an array of shape (480, 2) instead.",
+    "per_class_fpr": [
+      0.4041666666666667,
+      0.32916666666666666
+    ],
+    "abstention": {
+      "threshold": 0.55,
+      "coverage": 0.75625,
+      "accuracy_when_answered": 0.6749311294765841
+    },
+    "macro_f1_95ci": [
+      0.5911688176555638,
+      0.6739798811765875
+    ],
+    "n": 480
+  },
+  "note": "Real hydrophone audio (OpenWhistle). Whistle windows vs background windows."
+}

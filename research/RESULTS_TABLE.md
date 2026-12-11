@@ -13,8 +13,15 @@
 
 **Calibration (SmallCNN, simulated):** temperature T=0.250 fitted on validation fold; ECE raw 0.242 → calibrated 0.250; AURC 0.0342. No 5–10% selective-risk threshold was attainable at useful coverage on this small simulated test set (see EXPERIMENTS.md).
 
-## Real recordings
+## Real recordings — OpenWhistle review-sample (CC BY 4.0), 480 clips, 189 sessions, 96 kHz native
 
-| Model | Dataset | Accuracy | Balanced acc. | Macro F1 | ECE |
-|---|---|---|---|---|---|
-| *(none — no real audio ingested in this environment; see DATASET_CARD.md and scripts/fetch_real_data.py)* | — | — | — | — | — |
+| Model | Balanced acc. | Macro F1 | ECE | Brier |
+|---|---|---|---|---|
+| RandomForest (grouped 5-fold CV) | 0.633 | 0.633 | 0.030 | 0.451 |
+| **Leakage gap (random − grouped bal-acc)** | **2.99 pp** | — | — | — |
+| Foundation probe (dolphinteam/OpenWhistle-Wav2Vec2.0-10pct, McNemar vs RF p=0.0022) | 0.535 | 0.535 | 0.315 | 0.707 |
+| SmallCNN logmel | 0.613 | 0.612 | 0.107 | 0.488 |
+| SmallCNN logmel+timeroll | 0.650 | 0.635 | 0.050 | 0.423 |
+| SmallCNN pcen | 0.615 | 0.609 | 0.074 | 0.454 |
+
+Real-audio ablations vs synthetic: time-roll **helps** on real (+0.037 bal-acc: 0.613→0.650) vs hurt synthetic (E4); PCEN ≈ neutral real (0.615) vs negative synthetic (E3). See EXPERIMENTS.md.
