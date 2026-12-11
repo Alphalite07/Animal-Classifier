@@ -18,7 +18,8 @@ from datasets.synthetic import CLASSES, build_dataset, make_clip
 from feature_extraction.features import feature_vector, log_mel, spectral_stats, embedding_from_waveform
 from preprocessing.audio import preprocess
 from search_engine.index import AcousticIndex
-from style import CSS, waveform_fig, spectrogram_fig, confusion_fig, confidence_fig, calibration_fig
+from style import (CSS, waveform_fig, spectrogram_fig, confusion_fig, confidence_fig, calibration_fig,
+                   leakage_gap_fig, risk_coverage_fig, gradcam_overlay_fig)
 
 SR = 22050
 ABSTAIN = 0.55
@@ -164,7 +165,11 @@ elif page == "Acoustic Analysis":
                 from scipy.signal import resample as fr
                 n_out = int(round(len(data) * SR / sr_in)) if sr_in else len(data)
                 raw = fr(data.astype(np.float32), n_out) if sr_in != SR else data.astype(np.float32)
-                src_label = f"uploaded · {up.name} · {sr_in:,} Hz → {SR:,} Hz"
+                src_label = f"uploaded · {up.name} · native {sr_in:,} Hz (Nyquist {sr_in//2:,} Hz) → analysis {SR:,} Hz"
+                if sr_in > SR:
+                    st.warning(f"Sample-rate truncation: native Nyquist {sr_in//2:,} Hz exceeds analysis "
+                               f"Nyquist {SR//2:,} Hz. Energy above {SR//2:,} Hz (including most click "
+                               "energy, real clicks peak 20–150 kHz) is discarded by resampling.")
                 buf = io.BytesIO(); sf.write(buf, raw, SR, format="WAV"); up.seek(0)
             except Exception as e:
                 st.error(f"Could not read this file ({e}). Provide a valid WAV recording.")
@@ -183,7 +188,18 @@ elif page == "Acoustic Analysis":
             st.markdown('<div class="hairline"></div>', unsafe_allow_html=True)
             res, side = st.columns([3, 2])
             with res:
-                st.pyplot(spectrogram_fig(log_mel(wave, SR), SR))
+                lm = log_mel(wave, SR)
+                st.pyplot(spectrogram_fig(lm, SR))
+                if st.toggle("Grad-CAM saliency overlay", key="gradcam_toggle") and os.path.exists("checkpoints/small_cnn.pt"):
+                    try:
+                        import torch
+                        from models.cnn import SmallCNN
+                        from models.gradcam import gradcam_smallcnn
+                        mm = SmallCNN(len(CLASSES)); mm.load_state_dict(torch.load("checkpoints/small_cnn.pt", map_location="cpu")); mm.eval()
+                        st.pyplot(gradcam_overlay_fig(lm, gradcam_smallcnn(mm, lm)))
+                        st.caption("Grad-CAM on SmallCNN (simulated-data checkpoint). Verify attention falls on the vocalisation, not low-frequency noise.")
+                    except Exception as e:
+                        st.warning(f"Grad-CAM unavailable ({e}).")
                 stats = spectral_stats(wave, SR)
                 st.markdown("### Spectral statistics")
                 scols = st.columns(4)
@@ -234,8 +250,60 @@ elif page == "Acoustic Analysis":
 # ---------------------------------------------------------------- Evaluation
 elif page == "Model Evaluation":
     st.title("Model Evaluation")
+    bench = st.radio("Benchmark", ["Simulated", "Real — OpenWhistle"], horizontal=True)
+    if bench.startswith("Real"):
+        st.markdown("**Real hydrophone audio:** OpenWhistle `review-sample` (CC BY 4.0), "
+                    "480 clips (240 whistle / 240 noise), native 96 kHz, 189 recording sessions. "
+                    "Session-grouped 5-fold CV. Binary whistle-vs-noise task.")
+        rb = json.load(open("reports/real_benchmark.json")) if os.path.exists("reports/real_benchmark.json") else None
+        fb = json.load(open("reports/foundation_benchmark.json")) if os.path.exists("reports/foundation_benchmark.json") else None
+        ab = json.load(open("reports/real_cnn_ablation.json")) if os.path.exists("reports/real_cnn_ablation.json") else None
+        if rb:
+            rep = rb["rf_grouped_oof"]
+            m = st.columns(5)
+            m[0].metric("RF balanced accuracy", f"{rep['balanced_accuracy']:.3f}")
+            m[1].metric("RF macro F1", f"{rep['macro_f1']:.3f}")
+            m[2].metric("RF ECE", f"{rep['ece']:.3f}")
+            m[3].metric("RF Brier", f"{rep['brier_score']:.3f}")
+            d = rb["leakage_diagnostic"]
+            m[4].metric("Leakage gap (pp)", f"{d['leakage_gap_balanced_pp']:.2f}")
+            st.pyplot(leakage_gap_fig(d["grouped"], d["random"],
+                                      "RandomForest — grouped vs random CV (real OpenWhistle audio)"))
+        if fb and fb.get("status") == "ok":
+            st.markdown(f"### Foundation probe — {fb['model_id']}")
+            st.markdown(f'<p class="mono">{fb["n_params"]/1e6:.1f}M params · {fb["emb_dim"]}-d embeddings · '
+                        f'{fb["latency_per_clip_s"]:.2f} s/clip (CPU)</p>', unsafe_allow_html=True)
+            fr_ = fb["grouped_oof"]
+            mm = st.columns(4)
+            mm[0].metric("Balanced accuracy", f"{fr_['balanced_accuracy']:.3f}")
+            mm[1].metric("Macro F1", f"{fr_['macro_f1']:.3f}")
+            mm[2].metric("ECE", f"{fr_['ece']:.3f}")
+            mm[3].metric("Brier", f"{fr_['brier_score']:.3f}")
+            mc = fb.get("mcnemar_vs_rf") or {}
+            st.caption(f"McNemar vs RandomForest: p = {mc.get('p_value', float('nan')):.4f} "
+                       f"(foundation-only correct {mc.get('a_only_correct')}, RF-only correct {mc.get('b_only_correct')}). "
+                       "Lower is significant; here the foundation probe underperforms RF on this small subset — see EXPERIMENTS.md.")
+        if ab:
+            st.markdown("### SmallCNN ablations (real audio, grouped CV)")
+            st.dataframe([{"Configuration": c["config"],
+                           "Bal. accuracy": round(c["report"]["balanced_accuracy"], 3),
+                           "Macro F1": round(c["report"]["macro_f1"], 3),
+                           "ECE": round(c["report"]["ece"], 3)} for c in ab["configs"]],
+                         width="stretch", hide_index=True)
+            st.caption("Time-roll helps on real audio (+0.037 bal-acc) — reversing the synthetic result (E4). PCEN ≈ neutral here.")
+        if os.path.exists("checkpoints/real_rf_oof.npz"):
+            d = np.load("checkpoints/real_rf_oof.npz")
+            target = st.slider("Target selective risk", 0.01, 0.50, 0.10, 0.01)
+            st.pyplot(risk_coverage_fig(d["y"], d["prob"], target_risk=target))
+            from evaluation.calibration import threshold_for_risk
+            st.markdown(f'<p class="mono">{threshold_for_risk(d["y"], d["prob"], target)}</p>', unsafe_allow_html=True)
+        st.stop()
     st.markdown("Grouped by recording session (6 sessions, seed 42). **Simulated data only** — "
                 "pipeline validation, not dolphin performance.")
+    if os.path.exists("reports/leakage_diagnostic_simulated.json"):
+        ld = json.load(open("reports/leakage_diagnostic_simulated.json"))
+        st.markdown("### Leakage diagnostic (simulated)")
+        st.pyplot(leakage_gap_fig(ld["grouped"], ld["random"], "RandomForest — grouped vs random CV (simulated)"))
     if not reports:
         st.info("No evaluation reports found. Run `python -m training.baseline_sklearn` and "
                 "`python -m training.train_cnn`, then `python -m experiments.run_benchmark`.")

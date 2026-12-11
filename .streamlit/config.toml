@@ -6,6 +6,9 @@ secondaryBackgroundColor = "#151A21"
 textColor = "#E6EAF0"
 font = "sans serif"
 
+[client]
+toolbarMode = "minimal"
+
 [server]
 headless = true
 

@@ -141,6 +141,52 @@ def confidence_fig(y_true, probs, title="Confidence distribution"):
     return fig
 
 
+def leakage_gap_fig(grouped, random, title="Leakage gap: session-grouped vs random CV"):
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots(figsize=(6.5, 3.0))
+    x = np.arange(2)
+    ax.bar(x - 0.18, [grouped["accuracy_mean"], grouped["balanced_accuracy_mean"]], width=0.36, color=ACCENT, label="session-grouped")
+    ax.bar(x + 0.18, [random["accuracy_mean"], random["balanced_accuracy_mean"]], width=0.36, color=AMBER, label="random split")
+    ax.set_xticks(x); ax.set_xticklabels(["Accuracy", "Balanced accuracy"])
+    ax.set_ylim(0, 1.05)
+    for xi, v in zip(list(x - 0.18) + list(x + 0.18),
+                     [grouped["accuracy_mean"], grouped["balanced_accuracy_mean"], random["accuracy_mean"], random["balanced_accuracy_mean"]]):
+        ax.text(xi, v + 0.02, f"{v:.3f}", ha="center", fontsize=10, color=TEXT)
+    chart_style(fig, ax, title=title, ylabel="Score")
+    ax.legend(frameon=False, labelcolor=TEXT, fontsize=10)
+    fig.tight_layout()
+    return fig
+
+
+def risk_coverage_fig(y_true, probs, target_risk=0.10, title="Risk–coverage curve"):
+    import matplotlib.pyplot as plt
+    from evaluation.calibration import risk_coverage, threshold_for_risk
+    rc = risk_coverage(y_true, probs)
+    thr = threshold_for_risk(y_true, probs, target_risk)
+    fig, ax = plt.subplots(figsize=(6.5, 3.4))
+    ax.plot(rc["coverage"], rc["risk"], color=ACCENT, linewidth=1.5)
+    ax.axhline(target_risk, color=AMBER, linestyle="--", linewidth=1)
+    ax.text(0.02, target_risk + 0.015, f"target risk {target_risk:.0%}", color=AMBER, fontsize=9)
+    if thr["threshold"] is not None:
+        ax.axvline(thr["coverage"], color=GREEN, linestyle=":", linewidth=1)
+        ax.text(thr["coverage"] + 0.02, 0.02, f'threshold {thr["threshold"]:.2f}\ncoverage {thr["coverage"]:.0%}',
+                color=GREEN, fontsize=9)
+    chart_style(fig, ax, title=title, xlabel="Coverage (fraction answered)", ylabel="Selective risk (error rate)")
+    ax.set_xlim(0, 1); ax.set_ylim(0, max(0.05, float(rc["risk"].max()) * 1.1))
+    fig.tight_layout()
+    return fig
+
+
+def gradcam_overlay_fig(logmel, cam, title="Grad-CAM saliency over log-mel"):
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots(figsize=(10, 3.2))
+    ax.imshow(logmel, aspect="auto", origin="lower", cmap="viridis", vmin=-2.5, vmax=2.5)
+    ax.imshow(cam, aspect="auto", origin="lower", cmap="jet", alpha=0.55, vmin=0, vmax=1)
+    chart_style(fig, ax, title=title, xlabel="Frame", ylabel="Mel bin")
+    fig.tight_layout()
+    return fig
+
+
 def calibration_fig(y_true, probs, title="Calibration (reliability)"):
     import matplotlib.pyplot as plt
     conf = probs.max(1); correct = (probs.argmax(1) == y_true)

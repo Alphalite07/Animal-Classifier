@@ -1,58 +1,76 @@
-# 🐬 Dolphin Acoustic Intelligence — Classification & Search Platform
+# Dolphin Acoustic Intelligence
 
-Research-grade pipeline for dolphin vocalisation classification (whistle /
-click / burst-pulse / ambient-unknown), acoustic similarity search, and
-rigorous grouped evaluation — with an interactive Streamlit UI.
+[![CI](https://github.com/Alphalite07/Animal-Classifier/actions/workflows/ci.yml/badge.svg)](https://github.com/Alphalite07/Animal-Classifier/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.11%2B-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
+![Tests](https://img.shields.io/badge/tests-13%20passing-brightgreen)
 
-> **Important:** the bundled benchmark audio is **simulated** (synthetic,
-> physiologically-inspired signals in `datasets/synthetic.py`, labelled as
-> such throughout). It validates the full pipeline end-to-end. No dolphin
-> accuracy is claimed. To produce scientific results, ingest licensed real
-> recordings (Watkins Marine Mammal Sound Database / NOAA) with
-> `datasets/ingest.py` and re-run training + evaluation. See
-> [`docs/FEASIBILITY_REPORT.md`](docs/FEASIBILITY_REPORT.md) for verified
-> dataset/model facts, licences, and the evaluation protocol.
+Research platform for dolphin call-type classification, acoustic similarity
+search, and **leakage-proof evaluation** (session-grouped CV), grounded in
+peer-reviewed bioacoustics literature ([research/](research/)). Benchmarks
+run on both **real OpenWhistle hydrophone audio** (CC BY 4.0) and a clearly
+labelled **simulated** suite used only for controlled ablation.
 
-## Quick start
+![Overview](docs/screenshots/overview.png)
+![Acoustic Analysis](docs/screenshots/acoustic_analysis.png)
+![Model Evaluation](docs/screenshots/model_evaluation.png)
+
+## Pipeline
+
+```
+WAV (native SR logged) -> resample -> band-pass -> RMS norm -> 2 s segment
+  -> log-mel / PCEN spectrogram -> SmallCNN | CNN-Transformer | foundation probe
+  -> calibration (temperature scaling) -> selective abstention (risk-coverage)
+Evaluation: StratifiedGroupKFold by recording session + leakage diagnostic
+            (grouped vs random split gap, Frey 2026 doi:10.32942/x2p68x)
+```
+
+## Benchmarks (auto-generated: research/RESULTS_TABLE.md)
+
+**Real audio** — OpenWhistle review-sample, 480 clips, 189 sessions, 96 kHz
+native, whistle vs noise, session-grouped 5-fold CV:
+
+| Model | Balanced acc. | Macro F1 | ECE |
+|---|---|---|---|
+| RandomForest | 0.633 | 0.633 | 0.030 |
+| Leakage gap (random − grouped) | **+2.99 pp** | — | — |
+| Foundation probe (OpenWhistle-Wav2Vec2.0-10pct, 94.4M) | 0.535 | 0.535 | 0.315 |
+| SmallCNN log-mel | 0.613 | 0.612 | 0.107 |
+| SmallCNN + time-roll | **0.650** | 0.635 | 0.050 |
+| SmallCNN PCEN | 0.615 | 0.609 | 0.074 |
+
+McNemar foundation-vs-RF: p = 0.0022 (RF significantly better on this subset).
+Time-roll **helps on real audio**, reversing its synthetic failure — see
+[research/EXPERIMENTS.md](research/EXPERIMENTS.md). **Simulated** results are
+reported separately in RESULTS_TABLE.md and validate the pipeline only.
+
+## Quickstart
 
 ```bash
 pip install -r requirements.txt
-python -m training.baseline_sklearn     # RandomForest baseline + report
-python -m training.train_cnn --model small_cnn --epochs 25
-python -m experiments.run_benchmark     # writes reports/BENCHMARK.md
-streamlit run frontend/app.py
+python scripts/fetch_openwhistle.py        # real OpenWhistle subset (CC BY 4.0)
+python scripts/real_benchmark.py           # RF + leakage diagnostic (real)
+python scripts/real_cnn_ablation.py        # SmallCNN ablations (real)
+python scripts/foundation_benchmark.py     # foundation probe (real)
+python -m pytest -q                        # 13 tests
+streamlit run frontend/app.py              # UI :8501
+uvicorn api.main:app --port 8000           # API
 ```
 
-> Cloud note: files live in this cloud workspace, not on your computer.
-> Run `freecode.sh/download` (or install Freecode) to work locally.
-> Python 3.11/3.12 recommended for the full torch/torchaudio stack; the
-> sklearn baseline + UI also run without torch (CNN loads only if present).
+## Citation
 
-## What you get in the UI
+```bibtex
+@misc{dolphin_acoustic_intelligence,
+  title  = {Dolphin Acoustic Intelligence: leakage-proof classification
+            and similarity search for dolphin vocalisations},
+  year   = {2026},
+  howpublished = {\url{https://github.com/Alphalite07/Animal-Classifier}},
+  note   = {See research/REFERENCES.md for underlying literature}
+}
+```
 
-- **Classify & Search** — pick an example clip or upload a WAV → log-mel
-  spectrogram, top-k probabilities, abstention when confidence < 0.55,
-  spectral stats, and the 10 most similar recordings with similarity scores
-  and spectrogram thumbnails (filterable by class).
-- **Model Comparison** — accuracy / macro-F1 / weighted-F1 / calibration /
-  per-class F1 / FPR / bootstrap CIs for baseline vs. CNN.
-- **Datasets & Models** — verified pretrained-model registry and dataset list.
-
-## Layout
-
-`preprocessing/` audio pipeline · `feature_extraction/` log-mel/MFCC/spectral ·
-`models/` SmallCNN + CNN-Transformer + pretrained registry ·
-`training/` grouped training (mixup, SpecAugment, focal/class-weighted,
-early stopping) · `evaluation/` full metrics + CIs · `search_engine/`
-FAISS/NumPy cosine index · `datasets/` synthetic generator + real-data
-ingestion · `api/` FastAPI · `frontend/` Streamlit · `configs/` reproducible config.
-
-## Scientific safeguards built in
-
-- Splits grouped by recording session — no overlapping-segment leakage.
-- `ambient_noise` = unknown/other class + confidence abstention.
-- Every model compared against the RandomForest baseline; bootstrap CIs;
-  calibration (ECE) reported, not just accuracy.
-- Pretrained models used only as documented (none claims dolphin support —
-  see `models/pretrained.py`); CLAP text search gated on validation.
-- Seeds + config pinned in `configs/default.json`.
+See [MODEL_CARD.md](MODEL_CARD.md), [DATASET_CARD.md](DATASET_CARD.md),
+[REPRODUCIBILITY.md](REPRODUCIBILITY.md), and [CITATION.cff](CITATION.cff).
+Real-data credit: OpenWhistle / dolphinteam (CC BY 4.0); Watkins Marine
+Mammal Sound Database, Woods Hole Oceanographic Institution (Sayigh et al.
+2016, doi:10.1121/2.0000358).
