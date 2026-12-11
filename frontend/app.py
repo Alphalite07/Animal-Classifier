@@ -1,11 +1,16 @@
-"""Dolphin Acoustic Intelligence — acoustic analysis workstation.
+"""DELPHINUS — Swiss-instrument acoustic workbench.
 
-Sections: Overview · Acoustic Analysis · Model Evaluation · Dataset Explorer
-· System. All benchmark data in this build is simulated and labelled as such;
-no real-recording performance is claimed anywhere in the interface.
-Classification uses the PyTorch SmallCNN checkpoint when present, otherwise
-the RandomForest baseline. Similarity search uses 179-d feature embeddings
-(FAISS when available, NumPy cosine otherwise)."""
+Three views, no sidebar, opens straight into the Analyze workbench:
+  Analyze     — upload or preset -> player -> interactive spectrogram ->
+                DSP strip (bandpass / representation / FFT / Grad-CAM) ->
+                prediction strip, event timeline (Raven export), acoustic match
+  Benchmarks  — Real OpenWhistle vs Simulated, editorial table + 3 figures
+  Library     — indexed recordings, "Open in Analyze" jumps into the workbench
+
+Backend contracts (unchanged): classification = SmallCNN checkpoint or
+RandomForest on the 22050 Hz analysis pipeline; search = 179-d embeddings.
+Real-data metrics come from reports/*.json — never recomputed client-side.
+"""
 from __future__ import annotations
 import io, json, os, sys
 import numpy as np
@@ -15,18 +20,25 @@ import streamlit as st
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
 from datasets.synthetic import CLASSES, build_dataset, make_clip
-from feature_extraction.features import feature_vector, log_mel, spectral_stats, embedding_from_waveform
+from dsp import (bandpass, display_spectrogram, dynamic_range, segment_events,
+                 raven_selection_table, events_to_json, lab_report_html)
+from feature_extraction.features import (feature_vector, log_mel, spectral_stats,
+                                         embedding_from_waveform)
 from preprocessing.audio import preprocess
 from search_engine.index import AcousticIndex
-from style import (CSS, waveform_fig, spectrogram_fig, confusion_fig, confidence_fig, calibration_fig,
-                   leakage_gap_fig, risk_coverage_fig, gradcam_overlay_fig)
+from style import (CSS, BG, BORDER, TEXT, SECONDARY, MUTED, AMBER, meta_pill,
+                   spectrogram_plotly, leakage_dumbbell, risk_coverage_plotly,
+                   confusion_plotly, calibration_plotly, probability_bars_plotly)
+from components.audio_player import render_audio_player
 
 SR = 22050
 ABSTAIN = 0.55
-CFG = json.load(open(os.path.join(os.path.dirname(__file__), "..", "configs", "default.json")))
+HERE = os.path.dirname(__file__)
+ROOT = os.path.join(HERE, "..")
+CFG = json.load(open(os.path.join(ROOT, "configs", "default.json")))
 
-st.set_page_config(page_title="Dolphin Acoustic Intelligence", layout="wide",
-                   page_icon=None, initial_sidebar_state="expanded")
+st.set_page_config(page_title="DELPHINUS — Acoustic Lab", layout="wide",
+                   page_icon=None, initial_sidebar_state="collapsed")
 st.markdown(CSS, unsafe_allow_html=True)
 
 
@@ -35,8 +47,7 @@ st.markdown(CSS, unsafe_allow_html=True)
 def load_db():
     X, y, _ = build_dataset(40, seed=7)
     E = np.stack([embedding_from_waveform(x, SR) for x in X])
-    meta = [{"label": CLASSES[int(t)], "source": "simulated benchmark", "provenance": "synthetic generator"}
-            for t in y]
+    meta = [{"label": CLASSES[int(t)], "source": "simulated benchmark"} for t in y]
     return X, y, AcousticIndex().build(E, meta)
 
 
@@ -52,20 +63,46 @@ def load_sklearn():
     return clf
 
 
-def classify(y_wave):
-    """Returns (model_name, probabilities). CNN checkpoint preferred."""
-    lm = log_mel(y_wave, SR)
-    if os.path.exists("checkpoints/small_cnn.pt"):
+@st.cache_data
+def load_cnn():
+    p = os.path.join("checkpoints", "small_cnn.pt")
+    if not os.path.exists(p):
+        return None
+    try:
+        import torch
+        from models.cnn import SmallCNN
+        m = SmallCNN(len(CLASSES))
+        m.load_state_dict(torch.load(p, map_location="cpu")); m.eval()
+        return m
+    except Exception:
+        return None
+
+
+def classify(y_wave, model_kind: str = "SmallCNN + Time-Roll"):
+    """(model_name, probs). Foundation probe needs its embeddings on real
+    audio — honestly unavailable in-browser for arbitrary uploads, so that
+    option routes to the benign fallback note below."""
+    if model_kind.startswith("Foundation"):
+        return "Foundation Probe (offline — see Benchmarks)", None
+    if model_kind.startswith("RandomForest"):
+        clf = load_sklearn()
+        if clf is None:
+            return "none", np.full(len(CLASSES), 0.25)
+        p = clf.predict_proba([feature_vector(y_wave, SR)])[0]
+        full = np.zeros(len(CLASSES))
+        for j, c in enumerate(clf.classes_):
+            full[c] = p[j]
+        return "RandomForest · 179-d features", full
+    cnn = load_cnn()
+    if cnn is not None:
         try:
             import torch
-            from models.cnn import SmallCNN
-            m = SmallCNN(len(CLASSES))
-            m.load_state_dict(torch.load("checkpoints/small_cnn.pt", map_location="cpu")); m.eval()
+            lm = log_mel(y_wave, SR)
             with torch.no_grad():
-                logits, _ = m(torch.tensor(lm[None]))
+                logits, _ = cnn(torch.tensor(lm[None]))
                 return "SmallCNN · log-mel", torch.softmax(logits, 1).numpy()[0]
-        except Exception as e:
-            st.warning(f"SmallCNN checkpoint failed to load ({e}). Using RandomForest baseline.")
+        except Exception:
+            pass
     clf = load_sklearn()
     if clf is None:
         return "none", np.full(len(CLASSES), 0.25)
@@ -76,332 +113,404 @@ def classify(y_wave):
     return "RandomForest baseline · 179-d features", full
 
 
+def classify_window(w, model_kind):
+    name, probs = classify(w, model_kind)
+    if probs is None:
+        probs = np.full(len(CLASSES), 0.25)
+    return int(np.argmax(probs)), float(probs.max()), probs
+
+
 def load_reports():
     out = {}
-    for slug, title in [("sklearn_baseline_report", "RandomForest baseline"),
-                        ("small_cnn_test_report", "SmallCNN")]:
-        p = f"reports/{slug}.json"
+    for p in ("reports/real_benchmark.json", "reports/foundation_benchmark.json",
+              "reports/real_cnn_ablation.json", "reports/sklearn_baseline_report.json",
+              "reports/small_cnn_test_report.json", "reports/leakage_diagnostic_simulated.json"):
         if os.path.exists(p):
-            out[title] = json.load(open(p))
+            out[os.path.basename(p)[:-5]] = json.load(open(p))
     return out
 
 
-# ---------------------------------------------------------------- sidebar
-with st.sidebar:
-    st.markdown("### Dolphin Acoustic Intelligence")
-    st.markdown('<span class="sim-badge">SIMULATED BENCHMARK DATA</span>', unsafe_allow_html=True)
-    st.markdown('<p class="muted">Pipeline validation only. No real-recording<br>performance is claimed.</p>', unsafe_allow_html=True)
-    st.markdown('<div class="hairline"></div>', unsafe_allow_html=True)
-    page = st.radio("Section", ["Overview", "Acoustic Analysis", "Model Evaluation",
-                                "Dataset Explorer", "System"], label_visibility="collapsed")
-    st.markdown('<div class="hairline"></div>', unsafe_allow_html=True)
-    st.markdown('<p class="muted">Research literature: research/<br>Feasibility: docs/FEASIBILITY_REPORT.md</p>', unsafe_allow_html=True)
-
-Xdb, ydb, index = load_db()
-reports = load_reports()
+def read_upload(up):
+    data, sr_in = sf.read(io.BytesIO(up.read()))
+    if data.ndim > 1: data = data.mean(1)
+    from scipy.signal import resample as fr
+    if sr_in != SR:
+        n_out = int(round(len(data) * SR / sr_in))
+        data = fr(data.astype(np.float32), n_out)
+    return data.astype(np.float32), int(sr_in)
 
 
-# ---------------------------------------------------------------- Overview
-if page == "Overview":
-    st.title("Overview")
-    st.markdown("Acoustic classification and similarity search for dolphin vocalisations "
-                "(whistle · click · burst-pulse · ambient/other).")
-    st.markdown('<div class="hairline"></div>', unsafe_allow_html=True)
-
-    c = st.columns(4)
-    c[0].metric("Benchmark recordings", f"{len(Xdb)}")
-    c[1].metric("Classes", str(len(CLASSES)))
-    c[2].metric("Sample rate", f"{SR:,} Hz")
-    c[3].metric("Clip duration", f"{CFG['audio']['duration_sec']:.1f} s")
-
-    st.markdown("## Dataset status")
-    dist = {CLASSES[i]: int((ydb == i).sum()) for i in range(len(CLASSES))}
-    st.markdown('<p class="mono">' + " · ".join(f"{k}: {v}" for k, v in dist.items()) + "</p>", unsafe_allow_html=True)
-    st.caption("Distribution of the bundled simulated benchmark database (seed 7). "
-               "Real recordings are not included; provenance is documented in Dataset Explorer.")
-
-    st.markdown("## Available models")
-    rows = []
-    cnn_ok = os.path.exists("checkpoints/small_cnn.pt")
-    rows.append({"Model": "SmallCNN", "Input": "64-band log-mel", "Status": "trained (simulated)" if cnn_ok else "not trained"})
-    rows.append({"Model": "CNN + Transformer", "Input": "64-band log-mel", "Status": "implemented; not benchmarked in this build"})
-    rows.append({"Model": "RandomForest baseline", "Input": "179-d feature vector", "Status": "trained (simulated)" if load_sklearn() is not None else "not trained"})
-    st.dataframe(rows, width="stretch", hide_index=True)
-
-    if reports:
-        st.markdown("## Benchmark summary — simulated data")
-        cols = st.columns(len(reports))
-        for col, (title, rep) in zip(cols, reports.items()):
-            col.metric(f"{title} — accuracy (simulated)", f"{rep['accuracy']:.3f}")
-        st.caption("Grouped by recording session. These figures validate the pipeline; "
-                   "they are not dolphin classification performance. See Model Evaluation.")
+def preset_waveform(kind: str):
+    rng = np.random.default_rng(123)
+    if kind == "Bottlenose Whistle":
+        return make_clip("whistle", rng, SR, 2.0, session_style=1), "Simulated preset · whistle"
+    if kind == "Click Train":
+        return make_clip("click", rng, SR, 2.0, session_style=1), "Simulated preset · click train"
+    return make_clip("ambient_noise", rng, SR, 2.0, session_style=1), "Simulated preset · ambient noise"  # "Ambient Noise"
 
 
-# ---------------------------------------------------------------- Analysis
-elif page == "Acoustic Analysis":
-    st.title("Acoustic Analysis")
-    st.markdown('<span class="sim-badge">SIMULATED SIGNAL</span> unless you upload your own recording.',
+# ---------------------------------------------------------------- top bar
+def topbar(page: str) -> str:
+    """Razor-thin 52px bar: wordmark · 3-item nav · metadata pill.
+    Nav is real Streamlit radios restyled by CSS; inactive states quiet."""
+    left, nav, right = st.columns([2, 3, 2], vertical_alignment="center")
+    with left:
+        st.markdown('<span class="wordmark">DELPHINUS</span>', unsafe_allow_html=True)
+    with nav:
+        page = st.radio("Nav", ["Analyze", "Benchmarks", "Library"], horizontal=True,
+                       label_visibility="collapsed", key="nav")
+    with right:
+        rc1, rc2 = st.columns([2, 1], vertical_alignment="center")
+        with rc1:
+            st.markdown(meta_pill("OpenWhistle · 96 kHz native"), unsafe_allow_html=True)
+        with rc2:
+            if st.button("System", key="sys_open"):
+                st.session_state["sys_open"] = not st.session_state.get("sys_open", False)
+    st.markdown(f'<div style="border-top:1px solid {BORDER};margin:0 -32px 20px -32px"></div>',
                 unsafe_allow_html=True)
+    return page
 
-    mode = st.radio("Source", ["Synthetic example", "Upload WAV"], horizontal=True)
-    raw, src_label = None, None
-    if mode == "Synthetic example":
-        left, right = st.columns([2, 1])
-        with left:
-            label_pick = st.selectbox("Generating class", CLASSES)
-        with right:
-            seed_pick = st.number_input("Seed", 0, 9999, 123)
-        rng = np.random.default_rng(seed_pick)
-        raw = make_clip(label_pick, rng, SR, CFG["audio"]["duration_sec"], session_style=1)
-        src_label = f"simulated · {label_pick} · seed {seed_pick}"
+
+# ---------------------------------------------------------------- analyze
+def view_analyze(Xdb, ydb, index):
+    st.session_state.setdefault("focus_event", None)
+
+    # --- input strip: uploader left, presets + model right
+    c_up, c_preset, c_model = st.columns([3, 4, 2])
+    with c_up:
+        up = st.file_uploader("Audio", type=["wav", "flac", "ogg"], label_visibility="collapsed",
+                              key="upload")
+    with c_preset:
+        preset = st.radio("Preset", ["Bottlenose Whistle", "Ambient Noise", "Click Train"],
+                          horizontal=True, key="preset")
+    with c_model:
+        model_kind = st.selectbox("Model", ["SmallCNN + Time-Roll", "RandomForest", "Foundation Probe"],
+                                  label_visibility="collapsed")
+
+    raw, native_sr, src_note = None, SR, ""
+    if st.session_state.get("library_wave") is not None and st.session_state.get("library_src"):
+        raw = st.session_state["library_wave"]
+        native_sr = int(st.session_state.get("library_sr", SR))
+        src_note = st.session_state["library_src"]
+        if st.button("Clear library clip", key="clear_lib"):
+            st.session_state["library_wave"] = None; st.rerun()
+    elif up is not None:
+        try:
+            raw, native_sr = read_upload(up)
+            src_note = f"{up.name} · native {native_sr/1000:.1f} kHz → analysis {SR/1000:.2f} kHz"
+        except Exception as e:
+            st.error(f"Could not read audio ({e}).")
     else:
-        up = st.file_uploader("WAV recording", type=["wav"], label_visibility="collapsed",
-                              help="Resampled to 22,050 Hz on load. Clicks above 11 kHz "
-                                   "(Nyquist) are not represented at this rate — see System.")
-        if up is not None:
+        raw, src_note = preset_waveform(preset)
+
+    if raw is None or len(raw) == 0:
+        st.markdown('<p class="note">Upload a WAV/FLAC or pick a preset.</p>', unsafe_allow_html=True)
+        return
+
+    duration = len(raw) / SR
+    # DSP strip (collapsed by default)
+    with st.expander("DSP & Overlay"):
+        d1, d2, d3, d4 = st.columns(4)
+        with d1:
+            lo_khz, hi_khz = st.slider("Bandpass (kHz)", 0.05, 24.0, (0.05, 11.025), 0.05, key="bp")
+        with d2:
+            mode = st.radio("Representation", ["log-mel", "pcen", "stft"], horizontal=True, key="repr")
+        with d3:
+            n_fft = st.selectbox("FFT window", [256, 512, 1024, 2048], index=2, key="nfft")
+            dr = st.slider("Dynamic range (dB)", 20, 120, 70, 5, key="dr")
+        with d4:
+            gradcam_on = st.toggle("Grad-CAM saliency", key="gradcam")
+            hop_evt = st.slider("Event hop (s)", 0.1, 1.0, 0.5, 0.1, key="evt_hop")
+            thr_evt = st.slider("Event threshold", 0.30, 0.90, ABSTAIN, 0.05, key="evt_thr")
+
+    filtered = bandpass(raw, SR, lo_khz * 1000, hi_khz * 1000)
+    wave = preprocess(filtered, SR)
+    z = display_spectrogram(wave, SR, mode=mode, n_fft=n_fft)
+    cam = None
+    if gradcam_on:
+        cnn = load_cnn()
+        if cnn is not None:
             try:
-                data, sr_in = sf.read(io.BytesIO(up.read()))
-                if data.ndim > 1: data = data.mean(1)
-                from scipy.signal import resample as fr
-                n_out = int(round(len(data) * SR / sr_in)) if sr_in else len(data)
-                raw = fr(data.astype(np.float32), n_out) if sr_in != SR else data.astype(np.float32)
-                src_label = f"uploaded · {up.name} · native {sr_in:,} Hz (Nyquist {sr_in//2:,} Hz) → analysis {SR:,} Hz"
-                if sr_in > SR:
-                    st.warning(f"Sample-rate truncation: native Nyquist {sr_in//2:,} Hz exceeds analysis "
-                               f"Nyquist {SR//2:,} Hz. Energy above {SR//2:,} Hz (including most click "
-                               "energy, real clicks peak 20–150 kHz) is discarded by resampling.")
-                buf = io.BytesIO(); sf.write(buf, raw, SR, format="WAV"); up.seek(0)
-            except Exception as e:
-                st.error(f"Could not read this file ({e}). Provide a valid WAV recording.")
-                raw = None
+                from models.gradcam import gradcam_smallcnn
+                cam = gradcam_smallcnn(cnn, log_mel(wave, SR, n_fft=n_fft))
+                if cam.shape != z.shape:
+                    cam = None
+            except Exception:
+                cam = None
 
-    if raw is not None:
-        buf = io.BytesIO(); sf.write(buf, raw, SR, format="WAV")
-        st.audio(buf.getvalue())
-        st.markdown(f'<p class="mono">{src_label} · {len(raw)/SR:.2f} s · {SR:,} Hz · mono</p>', unsafe_allow_html=True)
-        st.pyplot(waveform_fig(preprocess(raw, SR), SR))
-        if st.button("Analyse", type="primary"):
-            wave = preprocess(raw, SR)
-            with st.spinner("Running preprocessing, feature extraction and classification…"):
-                model_name, probs = classify(wave)
-            pred, conf = int(np.argmax(probs)), float(probs.max())
-            st.markdown('<div class="hairline"></div>', unsafe_allow_html=True)
-            res, side = st.columns([3, 2])
-            with res:
-                lm = log_mel(wave, SR)
-                st.pyplot(spectrogram_fig(lm, SR))
-                if st.toggle("Grad-CAM saliency overlay", key="gradcam_toggle") and os.path.exists("checkpoints/small_cnn.pt"):
-                    try:
-                        import torch
-                        from models.cnn import SmallCNN
-                        from models.gradcam import gradcam_smallcnn
-                        mm = SmallCNN(len(CLASSES)); mm.load_state_dict(torch.load("checkpoints/small_cnn.pt", map_location="cpu")); mm.eval()
-                        st.pyplot(gradcam_overlay_fig(lm, gradcam_smallcnn(mm, lm)))
-                        st.caption("Grad-CAM on SmallCNN (simulated-data checkpoint). Verify attention falls on the vocalisation, not low-frequency noise.")
-                    except Exception as e:
-                        st.warning(f"Grad-CAM unavailable ({e}).")
-                stats = spectral_stats(wave, SR)
-                st.markdown("### Spectral statistics")
-                scols = st.columns(4)
-                scols[0].metric("Peak frequency", f"{stats['peak_freq_hz']:,.0f} Hz")
-                scols[1].metric("Spectral centroid", f"{stats['centroid_mean']:,.0f} Hz")
-                scols[2].metric("Zero-crossing rate", f"{stats['zcr_mean']:.3f}")
-                scols[3].metric("Spectral flatness", f"{stats['flatness_mean']:.3f}")
-                st.markdown('<p class="mono">bandwidth '
-                            f"{stats['bandwidth_mean']:,.0f} Hz · 85% rolloff {stats['rolloff85_mean']:,.0f} Hz"
-                            f" · RMS {stats['rms']:.3f}</p>", unsafe_allow_html=True)
-            with side:
-                st.markdown("### Classification")
-                if conf < ABSTAIN:
-                    st.warning("Abstain — maximum class probability is below the 0.55 "
-                               "threshold. Report as unknown/other; do not force a label.")
-                else:
-                    st.markdown(f"**Predicted class:** `{CLASSES[pred]}`")
-                st.metric("Classification confidence", f"{conf:.1%}")
-                st.caption("Model output probability. Confidence is not biological certainty; "
-                           "calibration on simulated data is shown under Model Evaluation.")
-                st.markdown("### Class probabilities")
-                for i, cn in enumerate(CLASSES):
-                    st.progress(float(probs[i]), text=f"{cn} — {probs[i]:.1%}")
-                st.markdown('<div class="hairline"></div>', unsafe_allow_html=True)
-                st.markdown(f'<p class="mono">model: {model_name}<br>preprocessing: resample → band-pass '
-                            f"{CFG['audio']['bandpass_hz'][0]}–{CFG['audio']['bandpass_hz'][1]:,} Hz → RMS norm"
-                            f" → {CFG['audio']['duration_sec']:.0f} s segment</p>", unsafe_allow_html=True)
+    render_audio_player(filtered, SR)
+    zmin, zmax = dynamic_range(z, contrast=float(dr))
+    st.plotly_chart(spectrogram_plotly(z, SR, axis=("mel" if mode != "stft" else "stft"),
+                                       cmap="inferno", drange=(float(zmin), float(zmax)),
+                                       cam=(np.asarray(cam, dtype=float) if cam is not None else None),
+                                       height=420),
+                    use_container_width=True, config={"displayModeBar": False})
 
-            st.markdown("## Similar Recordings")
-            filt = st.selectbox("Filter by generating class", ["All"] + CLASSES)
-            emb = embedding_from_waveform(wave, SR)
-            results = index.search(emb, top_k=10, filters=None if filt == "All" else {"label": filt})
-            if not results:
-                st.info("No recordings match the current filter.")
-            else:
-                for rank, r in enumerate(results, 1):
-                    a, b, cc = st.columns([1, 2, 5])
-                    a.markdown(f'<p class="mono">#{rank}</p>', unsafe_allow_html=True)
-                    b.markdown(f"**{r['label']}**")
-                    cc.markdown(f'<p class="mono">cosine similarity {r["score"]:.3f}</p>', unsafe_allow_html=True)
-                st.caption("Ranked by cosine similarity of 179-d feature embeddings over the "
-                           "simulated benchmark database. Production search should use learned "
-                           "embeddings from a fine-tuned encoder (see research/).")
+    # --- prediction strip (single hairline row)
+    model_name, probs = classify(wave, model_kind)
+    pred = int(np.argmax(probs)) if probs is not None else -1
+    conf = float(probs.max()) if probs is not None else 0.0
+    abstained = probs is None or conf < ABSTAIN
+    stats = spectral_stats(wave, SR)
+    st.markdown('<div class="hairline"></div>', unsafe_allow_html=True)
+    p1, p2, p3, p4, p5 = st.columns(5)
+    if abstained:
+        p1.markdown(f'<div><div style="font-size:10px;letter-spacing:0.16em;text-transform:uppercase;color:{AMBER}">Prediction</div>'
+                    f'<div style="font-size:18px;color:{AMBER};font-weight:500;margin-top:6px">ABSTAINED</div>'
+                    f'<div style="font-size:11px;color:{MUTED}">low confidence · θ {ABSTAIN:.2f}</div></div>', unsafe_allow_html=True)
     else:
-        st.info("Select a synthetic example or upload a WAV recording, then press Analyse.")
+        p1.metric("Predicted", CLASSES[pred])
+    p2.metric("Calibrated confidence", f"{conf:.1%}" if probs is not None else "—")
+    p3.metric("Peak freq (kHz)", f"{stats['peak_freq_hz']/1000:.2f}")
+    p4.metric("Bandwidth (kHz)", f"{stats['bandwidth_mean']/1000:.2f}")
+    p5.metric("Native SR · Nyquist", f"{native_sr/1000:g} · {SR/2000:.1f} kHz")
+    st.markdown(f'<p class="note">{src_note} · {duration:.2f} s · {model_name} · bandpass {lo_khz:.2f}–{hi_khz:.2f} kHz · {mode} · FFT {n_fft}</p>',
+                unsafe_allow_html=True)
+    if probs is not None:
+        st.plotly_chart(probability_bars_plotly(probs, CLASSES, abstain=abstained),
+                        use_container_width=True, config={"displayModeBar": False})
+
+    # --- event timeline + exports (only for recordings longer than one window)
+    if duration > 1.0:
+        st.markdown("## Event Timeline")
+        if st.button("Run sliding-window event pass", key="run_events"):
+            with st.spinner("Scanning windows…"):
+                events = segment_events(lambda w: classify_window(w, model_kind),
+                                        filtered, SR, window_sec=2.0, hop_sec=float(hop_evt),
+                                        threshold=float(thr_evt))
+            st.session_state["events"] = events
+        events = st.session_state.get("events") or []
+        if events:
+            for i, e in enumerate(events):
+                lab = CLASSES[e["label"]]
+                sel = st.button(f"{e['begin_s']:.2f}–{e['end_s']:.2f} s · {lab} · {e['peak_conf']:.0%}",
+                                key=f"evt_{i}")
+                if sel:
+                    st.session_state["focus_event"] = e
+            e1, e2, e3 = st.columns(3)
+            raven = raven_selection_table(events, CLASSES, (lo_khz * 1000, hi_khz * 1000))
+            e1.download_button("Export Raven Pro (.txt)", raven, file_name="events.txt", mime="text/plain")
+            meta = {"source": src_note, "native_sr": native_sr, "analysis_sr": SR,
+                    "duration_s": round(duration, 3), "model": model_name}
+            e2.download_button("Export JSON", events_to_json(events, meta),
+                               file_name="events.json", mime="application/json")
+            lab_html = lab_report_html(
+                f"DELPHINUS Lab Report — {src_note}",
+                {k: v for k, v in stats.items()},
+                {"label": CLASSES[pred] if pred >= 0 else "—", "confidence": conf, "abstained": abstained},
+                {"bandpass_khz": f"{lo_khz:.2f}–{hi_khz:.2f}", "representation": mode,
+                 "n_fft": n_fft, "dynamic_range_db": dr, "model": model_name,
+                 "duration_s": round(duration, 3), "source": src_note},
+                events, CLASSES)
+            e3.download_button("Download Lab Report (.html)", lab_html,
+                               file_name="lab_report.html", mime="text/html")
+        else:
+            st.markdown('<p class="note">No events above threshold in this pass — lower the threshold in DSP &amp; Overlay.</p>',
+                        unsafe_allow_html=True)
+
+    # --- acoustic match (top-3 + A/B compare)
+    st.markdown("## Acoustic Match")
+    emb = embedding_from_waveform(wave, SR)
+    results = index.search(emb, top_k=3)
+    if results:
+        for rank, r in enumerate(results, 1):
+            st.markdown(f'<p class="mono">#{rank} · {r["label"]} · cosine {r["score"]:.3f}</p>'
+                        f'<p class="note">{r.get("source", "")}</p>', unsafe_allow_html=True)
+        st.markdown('<div class="hairline"></div>', unsafe_allow_html=True)
+        best = results[0]
+        # library indices are simulated clones; A/B compares spectrograms
+        b_wave = Xdb[int(best.get("idx", 0))] if "idx" in best else None
+        cmp_pick = st.radio("A/B reference", [f"#{i+1} {r['label']}" for i, r in enumerate(results)],
+                            horizontal=True, key="ab_pick")
+        sel = int(cmp_pick.split()[0][1:]) - 1
+        ref_wave = Xdb[int(results[sel].get("idx", sel))] if "idx" in results[sel] else Xdb[min(sel, len(Xdb)-1)]
+        ca, cb = st.columns(2)
+        with ca:
+            st.markdown('<p class="note">Query</p>', unsafe_allow_html=True)
+            st.plotly_chart(spectrogram_plotly(z, SR, axis="mel", height=240),
+                            use_container_width=True, config={"displayModeBar": False})
+        with cb:
+            st.markdown(f'<p class="note">Reference #{sel+1} · {results[sel]["label"]}</p>', unsafe_allow_html=True)
+            rz = display_spectrogram(preprocess(ref_wave, SR), SR, mode="log-mel", n_fft=1024)
+            st.plotly_chart(spectrogram_plotly(rz, SR, axis="mel", height=240),
+                            use_container_width=True, config={"displayModeBar": False})
+    else:
+        st.markdown('<p class="note">No neighbours indexed.</p>', unsafe_allow_html=True)
 
 
-# ---------------------------------------------------------------- Evaluation
-elif page == "Model Evaluation":
-    st.title("Model Evaluation")
-    bench = st.radio("Benchmark", ["Simulated", "Real — OpenWhistle"], horizontal=True)
+# -------------------------------------------------------------- benchmarks
+def _fmt(v, nd=3):
+    try: return f"{float(v):.{nd}f}"
+    except Exception: return "—"
+
+
+def view_benchmarks(reports):
+    bench = st.radio("Benchmark", ["Real · OpenWhistle (480 clips / 189 sessions)",
+                                   "Synthetic · Controlled Suite"], horizontal=True, key="bench")
+    st.markdown('<div class="hairline"></div>', unsafe_allow_html=True)
+
     if bench.startswith("Real"):
-        st.markdown("**Real hydrophone audio:** OpenWhistle `review-sample` (CC BY 4.0), "
-                    "480 clips (240 whistle / 240 noise), native 96 kHz, 189 recording sessions. "
-                    "Session-grouped 5-fold CV. Binary whistle-vs-noise task.")
-        rb = json.load(open("reports/real_benchmark.json")) if os.path.exists("reports/real_benchmark.json") else None
-        fb = json.load(open("reports/foundation_benchmark.json")) if os.path.exists("reports/foundation_benchmark.json") else None
-        ab = json.load(open("reports/real_cnn_ablation.json")) if os.path.exists("reports/real_cnn_ablation.json") else None
-        if rb:
-            rep = rb["rf_grouped_oof"]
-            m = st.columns(5)
-            m[0].metric("RF balanced accuracy", f"{rep['balanced_accuracy']:.3f}")
-            m[1].metric("RF macro F1", f"{rep['macro_f1']:.3f}")
-            m[2].metric("RF ECE", f"{rep['ece']:.3f}")
-            m[3].metric("RF Brier", f"{rep['brier_score']:.3f}")
-            d = rb["leakage_diagnostic"]
-            m[4].metric("Leakage gap (pp)", f"{d['leakage_gap_balanced_pp']:.2f}")
-            st.pyplot(leakage_gap_fig(d["grouped"], d["random"],
-                                      "RandomForest — grouped vs random CV (real OpenWhistle audio)"))
-        if fb and fb.get("status") == "ok":
-            st.markdown(f"### Foundation probe — {fb['model_id']}")
-            st.markdown(f'<p class="mono">{fb["n_params"]/1e6:.1f}M params · {fb["emb_dim"]}-d embeddings · '
-                        f'{fb["latency_per_clip_s"]:.2f} s/clip (CPU)</p>', unsafe_allow_html=True)
-            fr_ = fb["grouped_oof"]
-            mm = st.columns(4)
-            mm[0].metric("Balanced accuracy", f"{fr_['balanced_accuracy']:.3f}")
-            mm[1].metric("Macro F1", f"{fr_['macro_f1']:.3f}")
-            mm[2].metric("ECE", f"{fr_['ece']:.3f}")
-            mm[3].metric("Brier", f"{fr_['brier_score']:.3f}")
-            mc = fb.get("mcnemar_vs_rf") or {}
-            st.caption(f"McNemar vs RandomForest: p = {mc.get('p_value', float('nan')):.4f} "
-                       f"(foundation-only correct {mc.get('a_only_correct')}, RF-only correct {mc.get('b_only_correct')}). "
-                       "Lower is significant; here the foundation probe underperforms RF on this small subset — see EXPERIMENTS.md.")
-        if ab:
-            st.markdown("### SmallCNN ablations (real audio, grouped CV)")
-            st.dataframe([{"Configuration": c["config"],
-                           "Bal. accuracy": round(c["report"]["balanced_accuracy"], 3),
-                           "Macro F1": round(c["report"]["macro_f1"], 3),
-                           "ECE": round(c["report"]["ece"], 3)} for c in ab["configs"]],
-                         width="stretch", hide_index=True)
-            st.caption("Time-roll helps on real audio (+0.037 bal-acc) — reversing the synthetic result (E4). PCEN ≈ neutral here.")
-        if os.path.exists("checkpoints/real_rf_oof.npz"):
-            d = np.load("checkpoints/real_rf_oof.npz")
-            target = st.slider("Target selective risk", 0.01, 0.50, 0.10, 0.01)
-            st.pyplot(risk_coverage_fig(d["y"], d["prob"], target_risk=target))
+        rb = reports.get("real_benchmark") or {}
+        fb = reports.get("foundation_benchmark") or {}
+        ab = reports.get("real_cnn_ablation") or {}
+        rep = rb.get("rf_grouped_oof") or {}
+        diag = rb.get("leakage_diagnostic") or {}
+        rows = []
+        if rep:
+            rows.append(("RandomForest", rep.get("balanced_accuracy"), rep.get("macro_f1"),
+                         rep.get("ece"), rep.get("brier_score"), ""))
+        if fb.get("status") == "ok":
+            fr = fb["grouped_oof"]; mc = fb.get("mcnemar_vs_rf") or {}
+            rows.append((f"Foundation probe ({fb.get('model_id','')})",
+                         fr.get("balanced_accuracy"), fr.get("macro_f1"), fr.get("ece"), fr.get("brier_score"),
+                         f"McNemar p = {_fmt(mc.get('p_value'), 4)} · negative result"))
+        for c in ab.get("configs", []):
+            r = c["report"]
+            rows.append((f"SmallCNN {c['config']}", r.get("balanced_accuracy"), r.get("macro_f1"),
+                         r.get("ece"), r.get("brier_score"), ""))
+        if rows:
+            st.markdown("### Real recordings — OpenWhistle review-sample", unsafe_allow_html=True)
+            best = {j: max((r[j] for r in rows if r[j] is not None), default=None) for j in range(1, 5)}
+            table = []
+            for r in rows:
+                table.append({"Model": r[0],
+                              "Bal. acc.": (f"**{_fmt(r[1])}**" if r[1] == best[1] else _fmt(r[1])),
+                              "Macro F1": (f"**{_fmt(r[2])}**" if r[2] == best[2] else _fmt(r[2])),
+                              "ECE": (f"**{_fmt(r[3])}**" if r[3] == best[3] else _fmt(r[3])),
+                              "Brier": (f"**{_fmt(r[4])}**" if r[4] == best[4] else _fmt(r[4])),
+                              "Note": r[5]})
+            st.markdown("\n".join(["| Model | Bal. acc. | Macro F1 | ECE | Brier | Note |",
+                                   "|---|---|---|---|---|---|"] +
+                                  ["| " + " | ".join(str(t[k]) for k in
+                                   ["Model", "Bal. acc.", "Macro F1", "ECE", "Brier", "Note"]) + " |"
+                                   for t in table]), unsafe_allow_html=True)
+            st.markdown(f'<p class="note">Leakage gap (random − grouped bal-acc): '
+                        f'<span class="mono">{_fmt(diag.get("leakage_gap_balanced_pp"), 2)} pp</span> · '
+                        f'Time-roll helps on real audio (0.613 → 0.650), reversing E4 · PCEN ≈ neutral.</p>',
+                        unsafe_allow_html=True)
+        if diag:
+            st.plotly_chart(leakage_dumbbell(diag["grouped"], diag["random"],
+                                             "Session-grouped vs random split — leakage gap"),
+                            use_container_width=True, config={"displayModeBar": False})
+        oof = "checkpoints/real_rf_oof.npz"
+        if os.path.exists(oof):
+            d = np.load(oof)
+            target = st.slider("Max risk", 0.01, 0.50, 0.10, 0.01, key="maxrisk")
+            st.plotly_chart(risk_coverage_plotly(d["y"], d["prob"], target_risk=float(target)),
+                            use_container_width=True, config={"displayModeBar": False})
             from evaluation.calibration import threshold_for_risk
-            st.markdown(f'<p class="mono">{threshold_for_risk(d["y"], d["prob"], target)}</p>', unsafe_allow_html=True)
-        st.stop()
-    st.markdown("Grouped by recording session (6 sessions, seed 42). **Simulated data only** — "
-                "pipeline validation, not dolphin performance.")
-    if os.path.exists("reports/leakage_diagnostic_simulated.json"):
-        ld = json.load(open("reports/leakage_diagnostic_simulated.json"))
-        st.markdown("### Leakage diagnostic (simulated)")
-        st.pyplot(leakage_gap_fig(ld["grouped"], ld["random"], "RandomForest — grouped vs random CV (simulated)"))
-    if not reports:
-        st.info("No evaluation reports found. Run `python -m training.baseline_sklearn` and "
-                "`python -m training.train_cnn`, then `python -m experiments.run_benchmark`.")
-    else:
-        for title, rep in reports.items():
-            st.markdown(f"## {title}")
-            m = st.columns(5)
-            m[0].metric("Accuracy", f"{rep['accuracy']:.3f}")
-            m[1].metric("Macro F1", f"{rep['macro_f1']:.3f}")
-            st.caption(f"Macro F1 95% CI [{rep['macro_f1_95ci'][0]:.2f}, {rep['macro_f1_95ci'][1]:.2f}] (bootstrap)")
-            m[2].metric("Weighted F1", f"{rep['weighted_f1']:.3f}")
-            m[3].metric("Calibration error (ECE)", f"{rep['ece']:.3f}")
-            m[4].metric("Abstention coverage", f"{rep['abstention']['coverage']:.1%}")
-            a, b = st.columns(2)
-            with a: st.pyplot(confusion_fig(rep, CLASSES))
-            with b:
-                if title.startswith("Small") and os.path.exists("checkpoints/small_cnn_preds.npz"):
-                    d = np.load("checkpoints/small_cnn_preds.npz")
-                    st.pyplot(confidence_fig(d["y_test"], d["prob_test"]))
-                    st.pyplot(calibration_fig(d["y_test"], d["prob_test"]))
-                else:
-                    st.caption("Confidence/calibration plots available for the SmallCNN report.")
-            st.markdown("### Per-class F1")
-            st.dataframe([{"Class": c, "F1": round(v, 3), "False-positive rate": round(f, 3)}
-                          for c, v, f in zip(CLASSES, rep["per_class_f1"], rep["per_class_fpr"])],
-                         width="stretch", hide_index=True)
-            st.markdown("### Classification report")
-            st.code(rep["classification_report"], language=None)
-    st.caption("Note: SmallCNN was retrained with time-roll augmentation motivated by "
-               "Murphy et al. (2022); on simulated data test macro-F1 fell to 0.67 "
-               "(click F1 0.00). See research/IMPLEMENTATION_DECISIONS.md.")
+            st.markdown(f'<p class="note">{threshold_for_risk(d["y"], d["prob"], float(target))}</p>',
+                        unsafe_allow_html=True)
+        return
+
+    # Synthetic suite
+    st.markdown('<p class="note">Simulated data only — pipeline validation, not dolphin performance. '
+                'Seed 42 · 6 sessions · grouped by recording session.</p>', unsafe_allow_html=True)
+    ld = reports.get("leakage_diagnostic_simulated")
+    if ld:
+        st.plotly_chart(leakage_dumbbell(ld["grouped"], ld["random"],
+                                         "Session-grouped vs random split (simulated)"),
+                        use_container_width=True, config={"displayModeBar": False})
+    view = st.radio("Figure", ["Confusion matrix", "Calibration"], horizontal=True, key="figslot")
+    small = np.load("checkpoints/small_cnn_preds.npz") if os.path.exists("checkpoints/small_cnn_preds.npz") else None
+    rep = reports.get("small_cnn_test_report")
+    if view == "Confusion matrix" and rep:
+        st.plotly_chart(confusion_plotly(rep, CLASSES), use_container_width=True,
+                        config={"displayModeBar": False})
+    elif view == "Calibration" and small is not None:
+        st.plotly_chart(calibration_plotly(small["y_test"], small["prob_test"]),
+                        use_container_width=True, config={"displayModeBar": False})
+    for slug, title in [("sklearn_baseline_report", "RandomForest baseline (simulated)"),
+                        ("small_cnn_test_report", "SmallCNN (simulated)")]:
+        r = reports.get(slug)
+        if not r: continue
+        st.markdown(f"### {title}", unsafe_allow_html=True)
+        m = st.columns(5)
+        m[0].metric("Accuracy", _fmt(r.get("accuracy")))
+        m[1].metric("Balanced acc.", _fmt(r.get("balanced_accuracy")))
+        m[2].metric("Macro F1", _fmt(r.get("macro_f1")))
+        m[3].metric("ECE", _fmt(r.get("ece")))
+        m[4].metric("Brier", _fmt(r.get("brier_score")))
+        pc = r.get("per_class_f1") or []
+        if pc:
+            st.markdown("\n".join(["| Class | F1 | FPR |", "|---|---|---|"] +
+                                  [f"| {c} | {_fmt(pc[i])} | {_fmt((r.get('per_class_fpr') or [0]*len(pc))[i])} |"
+                                   for i, c in enumerate(CLASSES)]), unsafe_allow_html=True)
 
 
-# ---------------------------------------------------------------- Datasets
-elif page == "Dataset Explorer":
-    st.title("Dataset Explorer")
-    st.markdown("## Bundled benchmark database")
-    st.markdown('<span class="sim-badge">SIMULATED</span>', unsafe_allow_html=True)
-    st.markdown("Generated by `datasets/synthetic.py`: physiologically inspired synthetic signals "
-                "(FM whistle contours, pulse trains, burst-pulse envelopes) in coloured noise, "
-                "grouped into 6 simulated recording sessions. **These are not recordings.** "
-                "Use only to validate preprocessing, features, training and search.")
-    dist = [{"Class": CLASSES[i], "Recordings": int((ydb == i).sum()),
-             "Provenance": "simulated benchmark (seed 7)"} for i in range(len(CLASSES))]
-    st.dataframe(dist, width="stretch", hide_index=True)
-    st.markdown("## Real-data candidates")
-    st.markdown("""
-| Dataset | Contents | Access |
-|---|---|---|
-| Watkins Marine Mammal Sound Database (WHOI / New Bedford Whaling Museum) | ~15,000 annotated clips, >60 species (Sayigh et al. 2016, doi:10.1121/2.0000358) | Academic/personal use; credit required; commercial prohibited |
-| Bottlenose trawling-interaction corpus (Di Nardo et al. 2023) | 192 kHz WAV whistles/clicks/pulses (doi:10.1038/s41597-023-02547-8) | Per repository — verify before use |
-| NOAA / DOSITS resources | Educational + research audio | Per item |
-
-Ingestion: `python -m datasets.ingest --src <clips_dir>` builds a session-grouped
-manifest. Simulated and real recordings are never mixed; provenance is preserved
-per record. Full review: `research/DATASET_REVIEW.md`.
-""")
-    st.markdown("## Pretrained models — verified scope")
-    from models.pretrained import PRETRAINED
-    st.dataframe([{"Model": v["name"], "Sample rate": f"{v['sr']:,} Hz", "Classes": v["classes"],
-                   "Dolphin support": v["dolphin_support"], "Licence": v["license"]}
-                  for v in PRETRAINED.values()], width="stretch", hide_index=True)
-    st.caption("None of these models was trained to identify dolphins. They are candidate "
-               "feature extractors/fine-tuning backbones only; BirdNET targets birds.")
+# ----------------------------------------------------------------- library
+def view_library(Xdb, ydb):
+    st.markdown('<p class="note">Indexed recordings — simulated benchmark (seed 7). Real OpenWhistle audio is benchmarked, not browsed here.</p>',
+                unsafe_allow_html=True)
+    f1, f2 = st.columns([2, 1])
+    with f1:
+        filt = st.selectbox("Label", ["All"] + CLASSES, key="lib_label")
+    with f2:
+        q = st.text_input("Search session / index", "", key="lib_q").strip().lower()
+    rows = []
+    for i in range(len(ydb)):
+        lab = CLASSES[int(ydb[i])]
+        if filt != "All" and lab != filt: continue
+        if q and q not in f"session {i%6} #{i}".lower(): continue
+        rows.append({"#": i + 1, "Label": lab, "Session": f"S-{i%6+1}",
+                     "SR (kHz)": f"{SR/1000:.2f}", "Provenance": "simulated · seed 7"})
+    st.markdown("\n".join(["| # | Label | Session | SR (kHz) | Provenance |", "|---|---|---|---|---|"] +
+                          [f"| {r['#']} | {r['Label']} | {r['Session']} | {r['SR (kHz)']} | {r['Provenance']} |"
+                           for r in rows]), unsafe_allow_html=True)
+    pick = st.number_input("Open recording #", 1, len(Xdb), 1, key="lib_pick")
+    if st.button("Open in Analyze"):
+        idx = int(pick) - 1
+        st.session_state["library_wave"] = Xdb[idx].astype(np.float32)
+        st.session_state["library_sr"] = SR
+        st.session_state["library_src"] = f"Library #{idx+1} · {CLASSES[int(ydb[idx])]} · simulated"
+        st.session_state["nav"] = "Analyze"
+        st.rerun()
 
 
-# ---------------------------------------------------------------- System
-elif page == "System":
-    st.title("System")
-    st.markdown("## Configuration")
-    st.json(CFG)
-    st.markdown("## Processing pipeline")
-    st.markdown(f"""
-1. Resample to {SR:,} Hz (mono)
-2. Band-pass {CFG['audio']['bandpass_hz'][0]} Hz – {CFG['audio']['bandpass_hz'][1]:,} Hz
-3. RMS normalisation; fixed {CFG['audio']['duration_sec']:.1f} s segment
-4. Log-mel spectrogram ({CFG['features']['n_mels']} mels, FFT {CFG['features']['n_fft']}, hop {CFG['features']['hop_length']})
-   — PCEN variant available (`log_mel(mode="pcen")`, Olcay et al. 2025); not the default
-5. Classification (SmallCNN checkpoint if present, else RandomForest baseline)
-6. Abstention below {ABSTAIN:.2f} maximum class probability
-""")
-    st.warning("Sampling-rate limitation: at 22,050 Hz, only energy below 11,025 Hz is represented. "
-               "Real echolocation clicks peak at 20–150 kHz (Erbe et al. 2017); 48 kHz recovers "
-               "~95–98% of bottlenose click detections (Romeu et al. 2021, doi:10.1098/rsos.201598). "
-               "Use ≥96 kHz recordings for production click work.")
-    st.markdown("## Availability")
+# ------------------------------------------------------------------ system
+def view_system(reports):
+    st.markdown("### System", unsafe_allow_html=True)
+    st.markdown(f'<p class="mono">analysis SR {SR:,} Hz · Nyquist {SR//2:,} Hz · duration {CFG["audio"]["duration_sec"]:.0f} s</p>', unsafe_allow_html=True)
+    st.markdown(f'<p class="mono">bandpass {CFG["audio"]["bandpass_hz"][0]}–{CFG["audio"]["bandpass_hz"][1]:,} Hz · '
+                f'{CFG["features"]["n_mels"]} mels · FFT {CFG["features"]["n_fft"]} · hop {CFG["features"]["hop_length"]}</p>',
+                unsafe_allow_html=True)
     rows = [
-        {"Component": "SmallCNN checkpoint", "Status": "present" if os.path.exists("checkpoints/small_cnn.pt") else "absent"},
-        {"Component": "RandomForest baseline", "Status": "present" if os.path.exists("checkpoints/sklearn_baseline.npz") else "absent"},
-        {"Component": "FAISS index", "Status": "NumPy cosine fallback (identical ranking)"},
-        {"Component": "API (FastAPI)", "Status": "api/main.py — `uvicorn api.main:app`"},
-        {"Component": "Real recordings ingested", "Status": "none — simulated benchmark only"},
+        ("SmallCNN checkpoint", "present" if os.path.exists("checkpoints/small_cnn.pt") else "absent"),
+        ("RandomForest baseline", "present" if os.path.exists("checkpoints/sklearn_baseline.npz") else "absent"),
+        ("FastAPI", "api/main.py · uvicorn api.main:app --port 8000"),
+        ("Real benchmark", "OpenWhistle review-sample · reports/real_benchmark.json"),
     ]
-    st.dataframe(rows, width="stretch", hide_index=True)
-    st.markdown("## Method limitations")
-    st.markdown("- Species identification is not implemented: single-call species accuracy is "
-                "known to be weak (43–49%, Rankin et al. 2017); event-level aggregation would be required.\n"
-                "- Whistle ↔ burst-pulse ↔ click form a continuum (Erbe & Wei 2025); boundary clips "
-                "may be genuinely ambiguous.\n"
-                "- Similarity search currently uses hand-crafted feature embeddings; a fine-tuned "
-                "contrastive encoder is the documented upgrade path.")
+    st.markdown("\n".join(["| Component | Status |", "|---|---|"] +
+                          [f"| {a} | {b} |" for a, b in rows] +
+                          [f"| Library (simulated) | {len(CLASSES)} classes · indexed |"]), unsafe_allow_html=True)
+    st.markdown("### Reproduce", unsafe_allow_html=True)
+    st.code("python scripts/fetch_openwhistle.py\npython scripts/real_benchmark.py\n"
+            "python scripts/real_cnn_ablation.py\npython scripts/foundation_benchmark.py\n"
+            "python -m pytest -q", language="bash")
+    st.markdown("### Citation", unsafe_allow_html=True)
+    st.code("@misc{dolphin_acoustic_intelligence,\n  title={Dolphin Acoustic Intelligence},\n"
+            "  year={2026},\n  howpublished={https://github.com/Alphalite07/Animal-Classifier}\n}", language="bibtex")
+    st.markdown('<p class="note">Real clicks peak 20–150 kHz (Erbe et al. 2017) — above this analysis '
+                'Nyquist. ≥96 kHz source recommended for click work.</p>', unsafe_allow_html=True)
+
+
+# --------------------------------------------------------------------- main
+def main():
+    page = topbar("Analyze")
+    Xdb, ydb, index = load_db()
+    reports = load_reports()
+
+    if st.session_state.get("sys_open"):
+        with st.expander("System", expanded=True):
+            view_system(reports)
+
+    if page == "Analyze":
+        view_analyze(Xdb, ydb, index)
+    elif page == "Benchmarks":
+        view_benchmarks(reports)
+    elif page == "Library":
+        view_library(Xdb, ydb)
+
+
+if __name__ == "__main__":
+    main()

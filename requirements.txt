@@ -6,6 +6,7 @@ soundfile>=0.12
 librosa>=0.10
 matplotlib>=3.7
 streamlit>=1.30
+plotly>=5.20
 # Deep learning (recommended; code degrades to sklearn baseline if absent)
 torch>=2.0
 torchaudio>=2.0

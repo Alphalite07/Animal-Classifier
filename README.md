@@ -3,7 +3,7 @@
 [![CI](https://github.com/Alphalite07/Animal-Classifier/actions/workflows/ci.yml/badge.svg)](https://github.com/Alphalite07/Animal-Classifier/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
-![Tests](https://img.shields.io/badge/tests-13%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-20%20passing-brightgreen)
 
 Research platform for dolphin call-type classification, acoustic similarity
 search, and **leakage-proof evaluation** (session-grouped CV), grounded in
@@ -11,9 +11,9 @@ peer-reviewed bioacoustics literature ([research/](research/)). Benchmarks
 run on both **real OpenWhistle hydrophone audio** (CC BY 4.0) and a clearly
 labelled **simulated** suite used only for controlled ablation.
 
-![Overview](docs/screenshots/overview.png)
-![Acoustic Analysis](docs/screenshots/acoustic_analysis.png)
-![Model Evaluation](docs/screenshots/model_evaluation.png)
+![Analyze workbench](docs/screenshots/analyze_1440.png)
+![Benchmarks](docs/screenshots/benchmarks_real_1440.png)
+![Library](docs/screenshots/library_1440.png)
 
 ## Pipeline
 
@@ -52,8 +52,8 @@ python scripts/fetch_openwhistle.py        # real OpenWhistle subset (CC BY 4.0)
 python scripts/real_benchmark.py           # RF + leakage diagnostic (real)
 python scripts/real_cnn_ablation.py        # SmallCNN ablations (real)
 python scripts/foundation_benchmark.py     # foundation probe (real)
-python -m pytest -q                        # 13 tests
-streamlit run frontend/app.py              # UI :8501
+python -m pytest -q                        # 20 tests
+streamlit run frontend/app.py              # workbench UI :8501 (opens in Analyze)
 uvicorn api.main:app --port 8000           # API
 ```
 
