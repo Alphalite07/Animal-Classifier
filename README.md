@@ -3,7 +3,7 @@
 [![CI](https://github.com/Alphalite07/Animal-Classifier/actions/workflows/ci.yml/badge.svg)](https://github.com/Alphalite07/Animal-Classifier/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
-![Tests](https://img.shields.io/badge/tests-20%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-24%20passing-brightgreen)
 
 Research platform for dolphin call-type classification, acoustic similarity
 search, and **leakage-proof evaluation** (session-grouped CV), grounded in
@@ -11,9 +11,9 @@ peer-reviewed bioacoustics literature ([research/](research/)). Benchmarks
 run on both **real OpenWhistle hydrophone audio** (CC BY 4.0) and a clearly
 labelled **simulated** suite used only for controlled ablation.
 
-![Analyze workbench](docs/screenshots/analyze_1440.png)
-![Benchmarks](docs/screenshots/benchmarks_real_1440.png)
-![Library](docs/screenshots/library_1440.png)
+![Simple mode — whistle detected](docs/screenshots/simple_scanned_1440.png)
+![Research mode with DSP strip](docs/screenshots/research_dsp_1440.png)
+![Benchmarks — real OpenWhistle](docs/screenshots/benchmarks_1440.png)
 
 ## Pipeline
 
@@ -48,13 +48,23 @@ reported separately in RESULTS_TABLE.md and validate the pipeline only.
 
 ```bash
 pip install -r requirements.txt
-python scripts/fetch_openwhistle.py        # real OpenWhistle subset (CC BY 4.0)
-python scripts/real_benchmark.py           # RF + leakage diagnostic (real)
-python scripts/real_cnn_ablation.py        # SmallCNN ablations (real)
-python scripts/foundation_benchmark.py     # foundation probe (real)
-python -m pytest -q                        # 20 tests
-streamlit run frontend/app.py              # workbench UI :8501 (opens in Analyze)
-uvicorn api.main:app --port 8000           # API
+cd web && npm ci && npm run build && cd ..   # React UI -> web/dist
+python run.py                                # app at http://localhost:8000 (Simple mode by default)
+python -m pytest -q                          # 24 tests
+```
+
+New to this? **[GETTING_STARTED.md](GETTING_STARTED.md)** explains the model in
+3 steps (see also the in-app **Train Model** wizard). The `Research` toggle in
+the top bar reveals the full DSP strip, exact telemetry, Grad-CAM, and Raven
+Pro export — every metric from `research/` is unchanged.
+
+Benchmark scripts (real OpenWhistle, CC BY 4.0):
+
+```bash
+python scripts/fetch_openwhistle.py
+python scripts/real_benchmark.py
+python scripts/real_cnn_ablation.py
+python scripts/foundation_benchmark.py
 ```
 
 ## Citation

@@ -21,3 +21,11 @@ jobs:
         run: python -m py_compile $(git ls-files '*.py' | tr '\n' ' ')
       - name: Tests
         run: pytest -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Build React UI (web/)
+        working-directory: web
+        run: |
+          npm ci
+          npm run build

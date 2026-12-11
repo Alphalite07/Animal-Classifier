@@ -1,15 +1,13 @@
-"""Workbench tests: DSP helpers, exports, and AppTest navigation.
+"""Workbench tests: DSP helpers + exports (formerly frontend/, now preprocessing/dsp.py).
 
-These cover the frontend redesign (frontend/dsp.py, components/audio_player,
-app.py) without touching backend behaviour. AppTest drives the real app:
-Analyze must open by default, Benchmarks/Library must navigate cleanly.
+The Streamlit UI was replaced by the React app in web/; its services coverage
+lives in tests/test_streaming_api.py. These tests keep the DSP/export contracts.
 """
 import os, sys
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "frontend"))
 
-from dsp import (bandpass, display_spectrogram, dynamic_range, segment_events,
+from preprocessing.dsp import (bandpass, display_spectrogram, dynamic_range, segment_events,
                  raven_selection_table, events_to_json, lab_report_html, RAVEN_HEADER)
 
 SR = 22050
@@ -95,32 +93,20 @@ def test_json_and_html_exports():
     assert "ABSTAINED" in abst
 
 
-def test_audio_player_html_is_self_contained():
-    from components.audio_player import audio_player_html
-    doc = audio_player_html(_tone(dur=0.5), SR)
-    assert "data:audio/wav;base64," in doc
-    assert "0.25" in doc and "playbackRate" in doc  # time-expansion pills + rate control
-    assert "#09090B" in doc  # matches canvas exactly
-
-
-def test_apptest_navigation_three_views():
+def test_react_bundle_served_at_root():
+    """The React replacement: GET / serves the built bundle (or a JSON hint
+    naming the build command when web/dist is absent). Full streaming-API
+    coverage is in test_streaming_api.py."""
     pytest = __import__("pytest")
-    pytest.importorskip("streamlit")
-    from streamlit.testing.v1 import AppTest
+    pytest.importorskip("fastapi")
+    pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient
+    from api.main import app
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    os.chdir(root)
-    at = AppTest.from_file(os.path.join(root, "frontend", "app.py"), default_timeout=180)
-    at.run()
-    assert len(at.exception) == 0
-    nav = None
-    for r in at.radio:
-        if r.label == "Nav":
-            nav = r
-    assert nav is not None, [r.label for r in at.radio]
-    assert nav.value == "Analyze"  # opens directly into the workbench
-    # Re-find the Nav radio each run: AppTest element proxies go stale after
-    # a rerun (holding one raises KeyError on the next run's widget state).
-    for page in ("Benchmarks", "Library", "Analyze"):
-        nav = [r for r in at.radio if r.label == "Nav"][0]
-        nav.set_value(page).run()
-        assert len(at.exception) == 0, (page, [str(e) for e in at.exception][:1])
+    client = TestClient(app, raise_server_exceptions=False)
+    r = client.get("/")
+    if os.path.isdir(os.path.join(root, "web", "dist")):
+        assert r.status_code == 200 and "text/html" in r.headers.get("content-type", "")
+        assert "DELPHINUS" in r.text or "root" in r.text
+    else:
+        assert r.status_code == 200 and "React bundle not built" in r.text

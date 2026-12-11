@@ -17,3 +17,7 @@ venv/
 *.egg-info/
 # screenshots are tracked for README (small, cleaned by visual QA)
 .DS_Store
+# React app: build output + deps (rebuilt by `npm run build`); uploads never tracked
+web/dist/
+web/node_modules/
+data/uploads/

@@ -12,8 +12,8 @@ python -m training.baseline_sklearn                         # RF report (simulat
 python -m training.train_cnn --model small_cnn --epochs 25  # CNN (simulated)
 python -m experiments.run_benchmark                         # reports/BENCHMARK.md
 python scripts/make_results_table.py                        # research/RESULTS_TABLE.md/.tex
-streamlit run frontend/app.py                               # UI on :8501
-uvicorn api.main:app --port 8000                            # optional API
+cd web && npm ci && npm run build && cd ..                 # React UI bundle -> web/dist
+python run.py                                               # UI + API on :8000 (or uvicorn api.main:app --port 8000)
 python scripts/visual_qa.py                                 # Playwright screenshots (needs server + chromium)
 ```
 
