@@ -10,11 +10,19 @@ try:
     import torch.nn.functional as F
 except Exception:  # pragma: no cover
     torch = None
+    nn = None  # type: ignore[assignment]
+    F = None  # type: ignore[assignment]
+
+
+def _require_torch() -> None:
+    if torch is None:
+        raise ImportError("PyTorch is required to instantiate SmallCNN")
 
 
 class SmallCNN(nn.Module if torch else object):
     """4-block CNN (~1.2M params) — fast to train on CPU, good baseline."""
     def __init__(self, n_classes: int, n_mels: int = 64, emb_dim: int = 256, dropout: float = 0.3):
+        _require_torch()
         super().__init__()
         def block(cin, cout):
             return nn.Sequential(
@@ -41,6 +49,7 @@ class CNNTransformer(nn.Module if torch else object):
     """CNN front-end + Transformer encoder over time — the hybrid requested
     in the spec, small enough for CPU experiments."""
     def __init__(self, n_classes: int, n_mels: int = 64, emb_dim: int = 256, dropout: float = 0.2):
+        _require_torch()
         super().__init__()
         self.cnn = nn.Sequential(
             nn.Conv2d(1, 64, 3, padding=1), nn.BatchNorm2d(64), nn.ReLU(inplace=True), nn.MaxPool2d((2, 2)),
