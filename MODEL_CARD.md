@@ -48,3 +48,12 @@ reporting (Frey 2026).
 ## Metrics reported
 Accuracy, balanced accuracy, macro/weighted F1, per-class P/R/F1, macro
 PR-AUC, ECE, Brier score, AURC, bootstrap CIs. See research/RESULTS_TABLE.md.
+
+## References
+Canonical keys (full verified list: `research/references.json`,
+`research/REFERENCES.md`, `research/references.bib`):
+`erbe2017` (click band 20–150 kHz), `romeu2021` (48/24 kHz recovery),
+`olcay2025` (cross-site risk), `frey2026` (grouped CV), `erbe2025`
+(continuum ambiguity), `murphy2022` (time-roll), `guo2017` (temperature
+scaling), `geifman2017`/`traub2024` (abstention), `mcnemar1947` (p = 0.0022).
+Reporting standards: `mitchell2019` (this card), `gebru2021` (dataset card).

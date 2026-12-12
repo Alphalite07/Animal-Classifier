@@ -85,6 +85,39 @@ python scripts/real_cnn_ablation.py
 python scripts/foundation_benchmark.py
 ```
 
+## Key scientific & dataset references
+
+Every citation is verified against its publisher record and states where it is
+used in this codebase. Full registry (49 references, 6 categories):
+[`research/references.json`](research/references.json) ·
+[REFERENCES.md](research/REFERENCES.md) ·
+[`research/references.bib`](research/references.bib) (BibTeX) ·
+[PAPER_DATABASE.md](research/PAPER_DATABASE.md). In-app: **Benchmarks →
+Scientific References & Attribution** (`GET /api/references`).
+
+Top sources this platform depends on:
+
+1. **Mustun et al. (2026)** — OpenWhistle dataset & benchmark (arXiv:2609.34839).
+   Real-data benchmark: 480 clips / 189 sessions, 96 kHz, grouped CV.
+2. **Frey (2026)** — Recording session leakage inflates accuracy in marine mammal
+   call classification (EcoEvoRxiv, doi:10.32942/x2p68x). Why grouped splits are mandatory.
+3. **Janik & Sayigh (2013)** — Communication in bottlenose dolphins: 50 years of
+   signature whistle research (J. Comp. Physiol. A, doi:10.1007/s00359-013-0817-7).
+4. **Jones et al. (2019)** — Bottlenose dolphin vocal repertoire review
+   (Bioacoustics, doi:10.1080/09524622.2019.1613265).
+5. **Erbe et al. (2017)** — Review of Australian/Antarctic marine mammal sounds
+   (Acoustics Australia, doi:10.1007/s40857-017-0101-z); click peaks 20–150 kHz.
+6. **Romeu et al. (2021)** — Low-frequency sampling rates for bottlenose dolphins
+   (R. Soc. Open Sci., doi:10.1098/rsos.201598); 48 kHz / 24 kHz click recovery.
+7. **Rankin et al. (2017)** — BANTER acoustic classification (Marine Mammal
+   Science, doi:10.1111/mms.12381); handcrafted-feature precedent.
+8. **Murphy et al. (2022)** — Residual learning for marine mammal classification
+   (IEEE Access, doi:10.1109/ACCESS.2022.3220735); time-roll augmentation.
+9. **Wang et al. (2017) + Lostanlen et al. (2019)** — PCEN frontend
+   (ICASSP doi:10.1109/ICASSP.2017.7953242; IEEE SPL doi:10.1109/LSP.2018.2878620).
+10. **Olcay et al. (2025)** — Input representation, model choice, dataset size
+    (JASA, doi:10.1121/10.0036498); cross-site generalisation limits.
+
 ## Citation
 
 ```bibtex
@@ -93,7 +126,8 @@ python scripts/foundation_benchmark.py
             and similarity search for dolphin vocalisations},
   year   = {2026},
   howpublished = {\url{https://github.com/Alphalite07/Animal-Classifier}},
-  note   = {See research/REFERENCES.md for underlying literature}
+  note   = {Underlying literature: research/references.json (canonical registry);
+            human-readable list: research/REFERENCES.md; BibTeX: research/references.bib}
 }
 ```
 

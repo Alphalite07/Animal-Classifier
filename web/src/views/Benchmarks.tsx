@@ -103,7 +103,122 @@ export default function Benchmarks() {
         {figslot === "rc" && <RiskCoverage maxRisk={maxRisk} setMaxRisk={setMaxRisk} />}
         {figslot === "conf" && <ConfusionSlot data={data} />}
       </div>
+
+      <ReferencesSection />
     </div>
+  );
+}
+
+interface RefEntry {
+  id: string; category: string; authors: string[]; year: number; title: string;
+  venue: string; doi: string | null; arxiv: string | null; url: string;
+  license: string; used_in: string; summary: string; bibtex: string;
+}
+interface RefCategory { id: string; label: string; short: string }
+
+function ReferencesSection() {
+  const [cats, setCats] = useState<RefCategory[]>([]);
+  const [refs, setRefs] = useState<RefEntry[]>([]);
+  const [filter, setFilter] = useState<string>("all");
+  const [query, setQuery] = useState("");
+  const [copied, setCopied] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/references").then((r) => r.json())
+      .then((d) => { setCats(d.categories ?? []); setRefs(d.references ?? []); })
+      .catch(() => {});
+  }, []);
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return refs.filter((r) =>
+      (filter === "all" || r.category === filter) &&
+      (!q || [r.id, r.title, r.venue, r.authors.join(" "), r.used_in].join(" ").toLowerCase().includes(q)));
+  }, [refs, filter, query]);
+
+  const copyBib = (r: RefEntry) => {
+    navigator.clipboard?.writeText(r.bibtex).then(() => {
+      setCopied(r.id);
+      window.setTimeout(() => setCopied((c) => (c === r.id ? null : c)), 1800);
+    }).catch(() => {});
+  };
+
+  return (
+    <section className="mt-10 border-t border-hairline pt-6" aria-label="Scientific references">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="label-caps">Scientific References & Attribution</h2>
+        <a className="pill" href="/api/references/bibtex" download="references.bib">
+          ↓ Download references.bib
+        </a>
+      </div>
+      <p className="note mt-2">
+        {refs.length} verified citations · canonical registry <span className="mono">research/references.json</span> ·
+        human-readable <span className="mono">research/REFERENCES.md</span> · BibTeX <span className="mono">research/references.bib</span>.
+        Every entry states where it is used in this codebase.
+      </p>
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <button className={`pill ${filter === "all" ? "on" : ""}`} onClick={() => setFilter("all")}>
+          All ({refs.length})
+        </button>
+        {cats.map((c) => (
+          <button key={c.id} className={`pill ${filter === c.id ? "on" : ""}`} onClick={() => setFilter(c.id)}>
+            {c.short} ({refs.filter((r) => r.category === c.id).length})
+          </button>
+        ))}
+        <input
+          className="ml-auto w-56 rounded-md border border-hairline bg-transparent px-2 py-1 text-[12px] text-ink placeholder:text-muted focus:outline-none focus:border-secondary"
+          placeholder="Search title, author, venue, used-in…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          aria-label="Search references"
+        />
+      </div>
+
+      <ul className="mt-4 divide-y divide-hairline">
+        {visible.map((r) => (
+          <li key={r.id} className="py-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="text-[13px] leading-snug text-ink">
+                <span className="font-medium">{r.authors.join(", ")} ({r.year})</span>
+                {" — "}
+                <span>{r.title}</span>
+                <span className="text-muted"> · {r.venue}</span>
+              </p>
+              <button className="ghost-btn shrink-0 !py-0.5" onClick={() => copyBib(r)}>
+                {copied === r.id ? "Copied ✓" : "Copy BibTeX"}
+              </button>
+            </div>
+            <p className="mt-1 text-[12px] leading-snug text-secondary">{r.summary}</p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <span className="mono rounded border border-hairline px-1.5 py-0.5 text-[11px] text-muted">
+                Used in: {r.used_in}
+              </span>
+              {r.doi && (
+                <a className="pill !py-0.5 !text-[11px]" href={`https://doi.org/${r.doi}`} target="_blank" rel="noreferrer">
+                  DOI
+                </a>
+              )}
+              {r.arxiv && (
+                <a className="pill !py-0.5 !text-[11px]" href={`https://arxiv.org/abs/${r.arxiv}`} target="_blank" rel="noreferrer">
+                  arXiv:{r.arxiv}
+                </a>
+              )}
+              <a className="pill !py-0.5 !text-[11px]" href={r.url} target="_blank" rel="noreferrer">
+                Link
+              </a>
+              <span className="mono text-[11px] text-muted">{r.id}</span>
+            </div>
+          </li>
+        ))}
+        {refs.length > 0 && visible.length === 0 && (
+          <li className="py-4 text-[12px] text-muted">No references match this filter/search.</li>
+        )}
+        {refs.length === 0 && (
+          <li className="py-4 text-[12px] text-muted">Loading references…</li>
+        )}
+      </ul>
+    </section>
   );
 }
 

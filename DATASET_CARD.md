@@ -28,6 +28,11 @@ Manifest fields: path, species, session_id, tape_id, recording_date,
 call_type, native_sr, nyquist_hz, nyquist_truncated, md5, provenance.
 Watkins session = species + YYTTT tape prefix (Frey 2026 method).
 
+## Reference keys
+Canonical registry: `research/references.json` → `openwhistle2026`,
+`sayigh2016`, `dclde2022`, `dinardo2023`, `frey2026`. Datasheet standard:
+`gebru2021`.
+
 ## Limitations & ethics
 Archive labels are folder-level species (not re-verified); call-type
 labels require detectors/expert annotation. Historical recordings may

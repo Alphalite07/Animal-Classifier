@@ -804,6 +804,31 @@ def benchmarks():
     return out
 
 
+def _load_references() -> dict:
+    """Canonical bibliography registry (research/references.json)."""
+    path = os.path.join(ROOT, "research", "references.json")
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+@app.get("/api/references")
+def references():
+    """Verified 6-category bibliography + per-entry BibTeX and used_in locations."""
+    data = _load_references()
+    return {"version": data.get("version"), "categories": data["categories"],
+            "references": data["references"], "count": len(data["references"])}
+
+
+@app.get("/api/references/bibtex")
+def references_bibtex():
+    """Downloadable references.bib for the whole registry."""
+    path = os.path.join(ROOT, "research", "references.bib")
+    if not os.path.exists(path):
+        raise HTTPException(404, "references.bib not generated - run scripts/sync_references.py")
+    return FileResponse(path, media_type="text/plain; charset=utf-8",
+                        filename="references.bib")
+
+
 @app.exception_handler(Exception)
 async def unhandled(request, exc):
     """Never leak a raw 500 traceback to the UI — clean JSON + logged cause."""

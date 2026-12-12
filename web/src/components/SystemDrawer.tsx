@@ -32,6 +32,11 @@ python -m pytest -q`}</pre>
           <pre className="mono mt-1 overflow-x-auto text-[11px] leading-relaxed text-secondary">{`@misc{dolphin_acoustic_intelligence,
   title={Dolphin Acoustic Intelligence}, year={2026},
   howpublished={github.com/Alphalite07/Animal-Classifier}}`}</pre>
+          <div className="label-caps mt-3">References</div>
+          <p className="mono mt-1 text-[12px] leading-relaxed text-secondary">
+            <a className="underline decoration-hairline underline-offset-2 hover:text-ink" href="#benchmarks">Benchmarks → Scientific References & Attribution</a>
+            <br />49 verified citations · <a className="underline decoration-hairline underline-offset-2 hover:text-ink" href="/api/references/bibtex">references.bib</a>
+          </p>
         </div>
       </div>
     </div>

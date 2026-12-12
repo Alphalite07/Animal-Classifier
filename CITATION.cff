@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use this repository, please cite the software and the underlying references in research/REFERENCES.md."
+message: "If you use this repository, please cite the software and the underlying references in research/REFERENCES.md (canonical registry: research/references.json; BibTeX: research/references.bib)."
 title: "Dolphin Acoustic Intelligence — Classification and Similarity Search Platform"
 type: software
 authors:
@@ -22,3 +22,267 @@ abstract: >-
   simulated clips (pipeline validation) and real OpenWhistle audio
   (480 clips / 189 sessions, session-grouped CV); Watkins and DCLDE remain
   ingestion-supported only.
+references:
+  - type: dataset
+    title: "OpenWhistle: A Large-Scale Longitudinal Dataset and Benchmark of Bottlenose Dolphin Vocalizations"
+    authors:
+      - family-names: "Mustun"
+        given-names: "Faadil"
+      - family-names: "Semenzin"
+        given-names: "Chiara"
+      - family-names: "Dessi"
+        given-names: "Roberto"
+    year: 2026
+    identifiers:
+      - type: arXiv
+        value: "2609.34839"
+        description: "arXiv preprint"
+    url: "https://arxiv.org/abs/2609.34839"
+  - type: article
+    title: "Recording session leakage inflates accuracy in marine mammal call classification"
+    authors:
+      - family-names: "Frey"
+        given-names: "Erzsebet"
+    year: 2026
+    journal: "EcoEvoRxiv"
+    identifiers:
+      - type: doi
+        value: "10.32942/x2p68x"
+    url: "https://doi.org/10.32942/x2p68x"
+  - type: article
+    title: "Communication in bottlenose dolphins: 50 years of signature whistle research"
+    authors:
+      - family-names: "Janik"
+        given-names: "Vincent M."
+      - family-names: "Sayigh"
+        given-names: "Laela S."
+    year: 2013
+    journal: "Journal of Comparative Physiology A"
+    volume: 199
+    issue: 6
+    start: 479
+    end: 489
+    identifiers:
+      - type: doi
+        value: "10.1007/s00359-013-0817-7"
+    url: "https://doi.org/10.1007/s00359-013-0817-7"
+  - type: article
+    title: "Sounds produced by bottlenose dolphins (Tursiops): a review of the defining characteristics and acoustic criteria of the dolphin vocal repertoire"
+    authors:
+      - family-names: "Jones"
+        given-names: "Brittany L."
+      - family-names: "Zapetis"
+        given-names: "Maria E."
+      - family-names: "Samuelson"
+        given-names: "Mystera M."
+      - family-names: "Ridgway"
+        given-names: "Sam H."
+    year: 2019
+    journal: "Bioacoustics"
+    volume: 29
+    issue: 4
+    start: 399
+    end: 440
+    identifiers:
+      - type: doi
+        value: "10.1080/09524622.2019.1613265"
+    url: "https://doi.org/10.1080/09524622.2019.1613265"
+  - type: article
+    title: "Review of Underwater and In-Air Sounds Emitted by Australian and Antarctic Marine Mammals"
+    authors:
+      - family-names: "Erbe"
+        given-names: "Christine"
+      - family-names: "Dunlop"
+        given-names: "Rebecca"
+      - family-names: "Jenner"
+        given-names: "K. Curt S."
+      - family-names: "Jenner"
+        given-names: "Micheline-N. M."
+      - family-names: "McCauley"
+        given-names: "Robert D."
+    year: 2017
+    journal: "Acoustics Australia"
+    identifiers:
+      - type: doi
+        value: "10.1007/s40857-017-0101-z"
+    url: "https://doi.org/10.1007/s40857-017-0101-z"
+  - type: article
+    title: "Low-frequency sampling rates are effective to record bottlenose dolphins"
+    authors:
+      - family-names: "Romeu"
+        given-names: "Bianca"
+      - family-names: "Machado"
+        given-names: "Alexandre M. S."
+      - family-names: "Daura-Jorge"
+        given-names: "Fabio G."
+      - family-names: "Cremer"
+        given-names: "Marta J."
+      - family-names: "Alves"
+        given-names: "Ana Kassia de Moraes"
+      - family-names: "Simoes-Lopes"
+        given-names: "Paulo C."
+    year: 2021
+    journal: "Royal Society Open Science"
+    volume: 8
+    issue: 7
+    start: 201598
+    end: 201598
+    identifiers:
+      - type: doi
+        value: "10.1098/rsos.201598"
+    url: "https://doi.org/10.1098/rsos.201598"
+  - type: article
+    title: "Acoustic classification of dolphins in the California Current using whistles, echolocation clicks, and burst pulses"
+    authors:
+      - family-names: "Rankin"
+        given-names: "Shannon"
+      - family-names: "Archer"
+        given-names: "Frederick I."
+      - family-names: "Keating"
+        given-names: "Jennifer L."
+      - family-names: "Oswald"
+        given-names: "Julie N."
+      - family-names: "Oswald"
+        given-names: "Michael"
+    year: 2017
+    journal: "Marine Mammal Science"
+    identifiers:
+      - type: doi
+        value: "10.1111/mms.12381"
+    url: "https://doi.org/10.1111/mms.12381"
+  - type: article
+    title: "Residual Learning for Marine Mammal Classification"
+    authors:
+      - family-names: "Murphy"
+        given-names: "Daniel T."
+      - family-names: "Ioup"
+        given-names: "Elias"
+      - family-names: "Hoque"
+        given-names: "Md Tamjidul"
+      - family-names: "Abdelguerfi"
+        given-names: "Mahdi"
+    year: 2022
+    journal: "IEEE Access"
+    volume: 10
+    start: 118409
+    end: 118418
+    identifiers:
+      - type: doi
+        value: "10.1109/ACCESS.2022.3220735"
+    url: "https://doi.org/10.1109/ACCESS.2022.3220735"
+  - type: article
+    title: "Sounds of the deep: How input representation, model choice, and dataset size influence underwater sound classification performance"
+    authors:
+      - family-names: "Olcay"
+        given-names: "Abdullah"
+      - family-names: "White"
+        given-names: "Paul R."
+      - family-names: "Bull"
+        given-names: "Jonathan M."
+      - family-names: "Risch"
+        given-names: "Denise"
+      - family-names: "Dell"
+        given-names: "Benedict L."
+      - family-names: "White"
+        given-names: "Ellen L."
+    year: 2025
+    journal: "Journal of the Acoustical Society of America"
+    volume: 157
+    issue: 4
+    start: 3017
+    end: 3032
+    identifiers:
+      - type: doi
+        value: "10.1121/10.0036498"
+    url: "https://doi.org/10.1121/10.0036498"
+  - type: conference-paper
+    title: "Trainable frontend for robust and far-field keyword spotting"
+    authors:
+      - family-names: "Wang"
+        given-names: "Yuxuan"
+      - family-names: "Getreuer"
+        given-names: "Pascal"
+      - family-names: "Hughes"
+        given-names: "Thomas A."
+      - family-names: "Lyon"
+        given-names: "Richard F."
+      - family-names: "Saurous"
+        given-names: "Rif A."
+    year: 2017
+    conference:
+      name: "ICASSP 2017"
+    identifiers:
+      - type: doi
+        value: "10.1109/ICASSP.2017.7953242"
+    url: "https://doi.org/10.1109/ICASSP.2017.7953242"
+  - type: article
+    title: "Per-Channel Energy Normalization: Why and How"
+    authors:
+      - family-names: "Lostanlen"
+        given-names: "Vincent"
+      - family-names: "Salamon"
+        given-names: "Justin"
+      - family-names: "Cartwright"
+        given-names: "Mark"
+      - family-names: "McFee"
+        given-names: "Brian"
+      - family-names: "Farnsworth"
+        given-names: "Andrew"
+      - family-names: "Kelling"
+        given-names: "Steve"
+      - family-names: "Bello"
+        given-names: "Juan Pablo"
+    year: 2019
+    journal: "IEEE Signal Processing Letters"
+    volume: 26
+    issue: 1
+    start: 39
+    end: 43
+    identifiers:
+      - type: doi
+        value: "10.1109/LSP.2018.2878620"
+    url: "https://doi.org/10.1109/LSP.2018.2878620"
+  - type: article
+    title: "The Watkins Marine Mammal Sound Database: An online, freely accessible resource"
+    authors:
+      - family-names: "Sayigh"
+        given-names: "Laela S."
+      - family-names: "Daher"
+        given-names: "Mary Ann"
+      - family-names: "Allen"
+        given-names: "Julie"
+      - family-names: "Gordon"
+        given-names: "Helen"
+      - family-names: "Joyce"
+        given-names: "Katherine"
+      - family-names: "Stuhlmann"
+        given-names: "Claire"
+    year: 2016
+    journal: "Proceedings of Meetings on Acoustics"
+    volume: 27
+    start: "040013"
+    end: "040013"
+    identifiers:
+      - type: doi
+        value: "10.1121/2.0000358"
+    url: "https://doi.org/10.1121/2.0000358"
+  - type: article
+    title: "A WAV file dataset of bottlenose dolphin whistles, clicks, and pulse sounds during trawling interactions"
+    authors:
+      - family-names: "Di Nardo"
+        given-names: "Francesco"
+      - family-names: "De Marco"
+        given-names: "Rocco"
+      - family-names: "Lucchetti"
+        given-names: "Alessandro"
+      - family-names: "Scaradozzi"
+        given-names: "David"
+    year: 2023
+    journal: "Scientific Data"
+    volume: 10
+    start: 650
+    end: 650
+    identifiers:
+      - type: doi
+        value: "10.1038/s41597-023-02547-8"
+    url: "https://doi.org/10.1038/s41597-023-02547-8"
