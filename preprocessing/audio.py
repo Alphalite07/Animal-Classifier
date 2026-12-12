@@ -31,7 +31,7 @@ def bandpass(y: np.ndarray, sr: int, lo: float = 100.0, hi: float = 10000.0) -> 
     for click-focused work raise `hi` toward Nyquist instead of using 10 kHz."""
     from scipy.signal import butter, sosfiltfilt
     hi = min(hi, sr / 2 - 10)
-    if hi <= lo:
+    if hi <= lo or len(y) < 64:  # sosfiltfilt needs length > padlen; tiny clips pass through
         return y
     sos = butter(4, [lo, hi], btype="bandpass", fs=sr, output="sos")
     return sosfiltfilt(sos, y).astype(np.float32)
@@ -81,6 +81,8 @@ def fixed_duration_segments(y: np.ndarray, sr: int, duration_sec: float = 2.0,
     if len(y) >= n:
         start = (len(y) - n) // 2
         return y[start:start + n].astype(np.float32)
+    if len(y) == 0:
+        return np.zeros(n, dtype=np.float32)
     reps = int(np.ceil(n / max(1, len(y))))
     return np.tile(y, reps)[:n].astype(np.float32)
 

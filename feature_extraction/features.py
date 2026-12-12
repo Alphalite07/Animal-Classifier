@@ -8,8 +8,18 @@ import numpy as np
 
 
 def stft_mag(y: np.ndarray, n_fft: int = 1024, hop: int = 512) -> np.ndarray:
+    """STFT magnitude, safe for ultra-short clips and silence.
+
+    nperseg is clamped to the signal length (scipy raises when
+    nperseg > len or noverlap >= nperseg); empty input returns a
+    single-frame zero matrix instead of crashing."""
     from scipy.signal import stft
-    _, _, Z = stft(y, nperseg=n_fft, noverlap=n_fft - hop, boundary=None, padded=False)
+    y = np.asarray(y, dtype=np.float32)
+    if len(y) == 0:
+        return np.zeros((n_fft // 2 + 1, 1), dtype=np.float32)
+    nperseg = int(min(n_fft, len(y)))
+    noverlap = int(min(max(n_fft - hop, 0), max(nperseg - 1, 0)))
+    _, _, Z = stft(y, nperseg=nperseg, noverlap=noverlap, boundary=None, padded=False)
     return np.abs(Z).astype(np.float32)
 
 
