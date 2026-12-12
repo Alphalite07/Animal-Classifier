@@ -1003,7 +1003,7 @@ def audacity_export(audio_id: str, job_id: str | None = None, verified_only: boo
 def benchmarks():
     """Real OpenWhistle + synthetic metrics, straight from reports/ (unchanged)."""
     out = {}
-    for slug in ("real_benchmark", "foundation_benchmark", "real_cnn_ablation",
+    for slug in ("real_benchmark", "foundation_benchmark", "real_cnn_ablation", "nyquist_ablation",
                  "leakage_diagnostic_simulated", "sklearn_baseline_report", "small_cnn_test_report"):
         p = os.path.join(ROOT, "reports", f"{slug}.json")
         if os.path.exists(p):

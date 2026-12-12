@@ -12,9 +12,17 @@ peer-reviewed bioacoustics literature ([research/](research/)). Benchmarks
 run on both **real OpenWhistle hydrophone audio** (CC BY 4.0) and a clearly
 labelled **simulated** suite used only for controlled ablation.
 
-![Simple mode — whistle detected](docs/screenshots/simple_scanned_1440.png)
-![Research mode with DSP strip](docs/screenshots/research_dsp_1440.png)
-![Benchmarks — real OpenWhistle](docs/screenshots/benchmarks_1440.png)
+![Simple mode — whistle detected: full spectrogram with the swept whistle, audio-health badge, and the plain-English verdict](docs/screenshots/simple_scanned_1440.png)
+
+*Simple mode — whistle detected, with full spectrogram, waveform minimap, audio-health badge and plain-English verdict.*
+
+![Research mode — DSP strip with the cyan whistle-contour overlay and full telemetry](docs/screenshots/research_dsp_1440.png)
+
+*Research mode — DSP strip, whistle-contour overlay, telemetry, and human-in-the-loop Verify/Reject controls.*
+
+![Benchmarks — real OpenWhistle results table with the Nyquist ablation](docs/screenshots/benchmarks_1440.png)
+
+*Benchmarks — real OpenWhistle grouped-CV table plus the Nyquist capture-rate ablation (96/48/24/22.05 kHz).*
 
 ## Pipeline
 

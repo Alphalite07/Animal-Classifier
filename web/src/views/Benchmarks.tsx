@@ -19,6 +19,7 @@ export default function Benchmarks() {
   const real = data.real_benchmark ?? {};
   const fb = data.foundation_benchmark ?? {};
   const ab = data.real_cnn_ablation ?? {};
+  const nyq = data.nyquist_ablation ?? {};
   const ld = data.leakage_diagnostic_simulated ?? {};
   const diag = bench === "real" ? (real.leakage_diagnostic ?? {}) : ld;
 
@@ -90,6 +91,26 @@ export default function Benchmarks() {
           Leakage gap (random − grouped bal-acc): <span className="mono text-secondary">{(diag.leakage_gap_balanced_pp ?? 0).toFixed(2)} pp</span>
           {bench === "real" ? " · Time-roll helps on real audio (0.613 → 0.650), reversing E4 · PCEN ≈ neutral." : ""}
         </p>
+      )}
+
+      {bench === "real" && nyq.rates && (
+        <div className="mt-6">
+          <h2 className="label-caps">Nyquist ablation — capture rate vs grouped-CV accuracy</h2>
+          <table className="bench mt-2">
+            <thead><tr><th>Capture SR</th><th>Nyquist</th><th className="text-right">Bal. acc.</th><th className="text-right">Macro F1</th></tr></thead>
+            <tbody>
+              {["96000", "48000", "24000", "22050"].filter((k) => nyq.rates[k]).map((k) => (
+                <tr key={k}>
+                  <td>{(Number(k) / 1000).toFixed(k === "22050" ? 2 : 0)} kHz</td>
+                  <td className="mono text-secondary">{(nyq.rates[k].nyquist_hz / 1000).toFixed(nyq.rates[k].nyquist_hz === 11025 ? 2 : 0)} kHz</td>
+                  <td className="text-right mono">{f3(nyq.rates[k].balanced_accuracy)}</td>
+                  <td className="text-right mono">{f3(nyq.rates[k].macro_f1)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="note mt-2">{nyq.note}</p>
+        </div>
       )}
 
       <div className="mt-8 flex gap-2">
