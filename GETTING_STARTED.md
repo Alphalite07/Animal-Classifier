@@ -28,6 +28,16 @@ use **Slow Down to Hear Dolphins (0.25×)** to hear whistles that sit above
 human hearing. **Simple** mode is the default; the **Research** toggle adds
 DSP controls, exact telemetry, and Raven Pro export.
 
+Recordings open on the **full timeline** — drag the minimap brush (or press
+**0**) to see the whole file, zoom in with **+/−** or the mouse wheel, and
+press **Space** to play back continuously from anywhere (e.g. mid-recording).
+Press **?** inside the app for the full shortcut list. The whole-recording
+summary at the top always describes the entire file; the verdict below it
+describes only the window you're looking at.
+
+Docker (v1.0.0): `docker build -t delphinus:1.0.0 .` then
+`docker run -p 8000:8000 delphinus:1.0.0`.
+
 ## Quickstart in code (10 lines)
 
 ```python

@@ -1,9 +1,10 @@
 # Dolphin Acoustic Intelligence
 
 [![CI](https://github.com/Alphalite07/Animal-Classifier/actions/workflows/ci.yml/badge.svg)](https://github.com/Alphalite07/Animal-Classifier/actions/workflows/ci.yml)
+![Version](https://img.shields.io/badge/version-1.0.0-blue)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
-![Tests](https://img.shields.io/badge/tests-24%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-31%20passing-brightgreen)
 
 Research platform for dolphin call-type classification, acoustic similarity
 search, and **leakage-proof evaluation** (session-grouped CV), grounded in
@@ -50,13 +51,30 @@ reported separately in RESULTS_TABLE.md and validate the pipeline only.
 pip install -r requirements.txt
 cd web && npm ci && npm run build && cd ..   # React UI -> web/dist
 python run.py                                # app at http://localhost:8000 (Simple mode by default)
-python -m pytest -q                          # 24 tests
+python run.py --open                         # optional: also open your browser
+python -m pytest -q                          # 31 tests
 ```
+
+**Docker** (v1.0.0): `docker build -t delphinus:1.0.0 .` then
+`docker run -p 8000:8000 delphinus:1.0.0`.
 
 New to this? **[GETTING_STARTED.md](GETTING_STARTED.md)** explains the model in
 3 steps (see also the in-app **Train Model** wizard). The `Research` toggle in
 the top bar reveals the full DSP strip, exact telemetry, Grad-CAM, and Raven
 Pro export — every metric from `research/` is unchanged.
+
+### Full-timeline workbench (v1.0.0)
+
+Recordings open on the **whole timeline** (Fit All), never trapped in a
+4-second window. A peak-preserving overview spectrogram keeps brief whistles
+visible at any zoom-out; zoom presets (Fit All / 5m / 1m / 15s / 4s), a
+minimap brush, wheel-zoom at the cursor, drag-box zoom, and double-click
+reset navigate the full span. Playback streams continuously from any
+timestamp (1.0× / 0.5× / 0.25×) with synced minimap + spectrogram playheads.
+Keyboard: **Space** play/pause · **←/→** pan · **+/−** zoom · **0** fit all ·
+**[/]** prev/next dolphin call · **?** shortcuts popover. Uploads show
+byte-level progress with Cancel; scans can be cancelled mid-run. See
+[CHANGELOG.md](CHANGELOG.md).
 
 Benchmark scripts (real OpenWhistle, CC BY 4.0):
 
