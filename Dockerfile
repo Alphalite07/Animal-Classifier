@@ -1,6 +1,7 @@
-# DELPHINUS v1.0.0 — multi-stage: build the React bundle, then serve API+UI.
-#   docker build -t delphinus:1.0.0 .
-#   docker run -p 8000:8000 delphinus:1.0.0
+# DELPHINUS v1.1.0 — multi-stage: build the React bundle, then serve API+UI.
+#   docker build -t delphinus:1.1.0 .
+#   docker run -p 8000:8000 delphinus:1.1.0
+# Public deployments: docker run -e DELPHINUS_PUBLIC_DEMO=1 -p 8000:8000 …
 
 # --- stage 1: frontend build ---
 FROM node:20-slim AS webbuild
@@ -26,6 +27,8 @@ COPY preprocessing/ ./preprocessing/
 COPY search_engine/ ./search_engine/
 COPY run.py ./
 COPY --from=webbuild /build/dist ./web/dist
-RUN mkdir -p data/uploads
+RUN mkdir -p data/uploads data/hitl && useradd -m -u 10001 delphinus \
+    && chown -R delphinus:delphinus /app
+USER delphinus
 EXPOSE 8000
 CMD ["python", "run.py", "--host", "0.0.0.0", "--port", "8000"]

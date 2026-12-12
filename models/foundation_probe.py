@@ -35,8 +35,7 @@ class FoundationExtractor:
         self.load_errors = []
 
     def load(self):
-        from transformers import AutoModel, AutoFeatureExtractor, Wav2Vec2Model, ASTModel, AutoConfig
-        import torch
+        from transformers import AutoFeatureExtractor, Wav2Vec2Model, ASTModel, AutoConfig
         ids = [self.model_id] if self.model_id else CANDIDATES
         for mid in ids:
             try:

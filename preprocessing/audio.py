@@ -45,17 +45,17 @@ def rms_normalize(y: np.ndarray, target_rms: float = 0.1) -> np.ndarray:
 
 
 def spectral_subtraction_denoise(y: np.ndarray, sr: int, n_fft: int = 1024, hop: int = 512) -> np.ndarray:
-    """Lightweight denoiser: estimate noise from the quietest 10% of frames
-    and subtract a conservative fraction. Kept intentionally simple and
-    documented; for production use a validated library (noisereduce)."""
+    """Spectral-subtraction denoiser: estimate the noise spectrum from the
+    quietest 10% of frames and subtract a conservative fraction per bin.
+
+    Kept intentionally simple and documented; for production use a validated
+    library (noisereduce)."""
     from scipy.signal import stft, istft
     f, t, Z = stft(y, fs=sr, nperseg=n_fft, noverlap=n_fft - hop)
     mag = np.abs(Z)
-    frame_rms = np.sqrt((mag ** 2).mean(axis=0) + 1e-12)
-    k = max(1, int(0.1 * len(frame_rms)))
     noise = np.percentile(mag, 10, axis=1, keepdims=True)
     gain = np.maximum(0.15, 1.0 - 0.7 * (noise / (mag + 1e-9)))
-    _, x = istft(Z, fs=sr, nperseg=n_fft, noverlap=n_fft - hop)
+    _, x = istft(Z * gain, fs=sr, nperseg=n_fft, noverlap=n_fft - hop)
     x = x[: len(y)]
     if len(x) < len(y):
         x = np.pad(x, (0, len(y) - len(x)))

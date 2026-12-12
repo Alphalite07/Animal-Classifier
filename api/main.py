@@ -46,6 +46,10 @@ SR = 22050
 UPLOAD_DIR = os.path.join(ROOT, "data", "uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 CHUNK = 4 * 1024 * 1024          # 4 MB upload chunks
+# Public-demo upload cap (413 beyond this); local mode stays unlimited for 500 MB+ files.
+PUBLIC_UPLOAD_MAX_BYTES = int(os.environ.get("DELPHINUS_PUBLIC_UPLOAD_MAX_BYTES", str(64 * 1024 * 1024)))
+# Allowed upload extensions (others rejected 415 before any bytes hit disk beyond the spool)
+ALLOWED_UPLOAD_EXTS = {".wav", ".flac"}
 BLOCK_S = 10.0                   # scan block seconds
 OVERVIEW_PEAKS = 1200            # overview waveform resolution
 OV_COLS = 1200                   # overview spectrogram time columns
@@ -53,11 +57,29 @@ OV_ROWS = 112                    # overview spectrogram freq bins (mel)
 DETAIL_MAX_S = 60.0              # spans <= this get exact detail spectrograms
 STREAM_CHUNK_S = 30.0            # /stream chunk length (seconds)
 UPLOAD_TTL_S = 24 * 3600         # temp uploads older than this are swept
+SPEED_MIN, SPEED_MAX = 0.05, 4.0  # playback speed bounds (0.25x is the UI floor)
+
+
+def _validate_span(start: float, end: float | None, *, what: str = "span") -> None:
+    """Clean 400s for malformed time spans — never a 500 with a traceback."""
+    if start < 0:
+        raise HTTPException(400, f"{what}: start must be >= 0")
+    if end is not None and end <= start:
+        raise HTTPException(400, f"{what}: end must be > start")
+
+
+def _validate_speed(speed: float) -> None:
+    if not (SPEED_MIN <= speed <= SPEED_MAX):
+        raise HTTPException(400, f"speed must be in [{SPEED_MIN}, {SPEED_MAX}]")
 BAD_FILE_MSG = "Unsupported or corrupted audio file — please upload a valid WAV or FLAC file"
 
 app = FastAPI(title="DELPHINUS Acoustic Lab API", version=VERSION)
-app.add_middleware(CORSMiddleware, allow_origins=["*"],
-                   allow_methods=["*"], allow_headers=["*"])
+# Public-demo deployments should never accept credentialed cross-origin calls;
+# local development keeps the permissive policy for the Vite dev server.
+_CORS_ORIGINS = [] if PUBLIC_DEMO else ["*"]
+app.add_middleware(CORSMiddleware, allow_origins=_CORS_ORIGINS,
+                   allow_credentials=False,
+                   allow_methods=["GET", "POST", "DELETE"], allow_headers=["*"])
 
 _store: dict[str, dict] = {}     # audio_id -> {path, info, owned, created}
 _jobs: dict[str, dict] = {}      # job_id -> {queue, status, result, cancel}
@@ -145,7 +167,15 @@ def _to_analysis(y: np.ndarray, sr: int) -> np.ndarray:
     return out.astype(np.float32)
 
 
+def _validate_bp(lo: float | None, hi: float | None) -> None:
+    if lo is not None and lo < 0:
+        raise HTTPException(400, "bp_low must be >= 0")
+    if hi is not None and lo is not None and hi <= lo:
+        raise HTTPException(400, "bp_high must be > bp_low")
+
+
 def _bandpass(y: np.ndarray, sr: int, lo: float | None, hi: float | None) -> np.ndarray:
+    _validate_bp(lo, hi)
     if lo is None and hi is None:
         return y
     from preprocessing.dsp import bandpass as bp
@@ -243,8 +273,13 @@ def presets():
 # ------------------------------------------------------- upload / open-local
 @app.post("/api/audio/upload")
 async def upload(file: UploadFile = File(...)):
-    """Stream to disk in 4 MB chunks — never await file.read() wholesale."""
+    """Stream to disk in 4 MB chunks — never await file.read() wholesale.
+
+    Public-demo mode enforces a hard size cap (413) and an extension allowlist;
+    oversize/corrupt uploads always remove the temp spool file."""
     ext = os.path.splitext(file.filename or "audio.wav")[1].lower() or ".wav"
+    if ext not in ALLOWED_UPLOAD_EXTS:
+        raise HTTPException(415, BAD_FILE_MSG)
     tmp = os.path.join(UPLOAD_DIR, f"up_{uuid.uuid4().hex}{ext}")
     size = 0
     try:
@@ -254,6 +289,8 @@ async def upload(file: UploadFile = File(...)):
                 if not chunk:
                     break
                 fh.write(chunk); size += len(chunk)
+                if PUBLIC_DEMO and size > PUBLIC_UPLOAD_MAX_BYTES:
+                    raise HTTPException(413, f"upload exceeds public-demo limit ({PUBLIC_UPLOAD_MAX_BYTES // (1024*1024)} MB)")
         rec = _register(tmp, owned=True, display_name=file.filename)
     except HTTPException:
         if os.path.exists(tmp):
@@ -522,6 +559,8 @@ def spectrogram(audio_id: str, start: float = 0.0, end: float | None = None,
     Always returns {start_s, end_s, total_duration_s, resolution_mode,
     freqs_hz, times_s, matrix, vmin, vmax} (+ legacy shape/z/axis fields)."""
     rec = _entry(audio_id)
+    _validate_span(start, end, what="spectrogram")
+    _validate_bp(bp_low, bp_high)
     dur = rec["duration_s"] or 0.0
     end = dur if end is None else min(end, dur)
     start = max(0.0, min(start, max(end - 0.05, 0.0)))
@@ -638,6 +677,9 @@ def stream_chunk(audio_id: str, start: float = 0.0, seconds: float = STREAM_CHUN
     - 5 ms raised-cosine fades at both ends: zero clicks at chunk joins.
     The client prefetches the next chunk so playback never gaps."""
     rec = _entry(audio_id)
+    _validate_span(start, None, what="stream")
+    _validate_speed(speed)
+    _validate_bp(bp_low, bp_high)
     dur = rec["duration_s"]
     start = max(0.0, min(start, dur))
     seconds = float(min(max(seconds, 0.5), 60.0))
@@ -667,6 +709,9 @@ def clip(audio_id: str, start: float = 0.0, end: float = 4.0,
     """Short window as WAV (kept for Download Visible Clip). speed<1
     time-expands (resample) so ultrasonic content becomes audible."""
     rec = _entry(audio_id)
+    _validate_span(start, end, what="clip")
+    _validate_speed(speed)
+    _validate_bp(bp_low, bp_high)
     dur = rec["duration_s"]
     end = min(end, dur) if dur else end
     if end <= start:
@@ -829,7 +874,7 @@ def audio_health(audio_id: str, start: float = 0.0, end: float | None = None):
     if end - start > 120.0:
         end = start + 120.0
     y = _read_window(rec, start, end)
-    from preprocessing.audio_health import analyze_audio_health, remove_dc
+    from preprocessing.audio_health import analyze_audio_health
     rep = analyze_audio_health(y, rec["sample_rate"])
     rep["audio_id"] = audio_id; rep["analyzed_span_s"] = [round(start, 3), round(end, 3)]
     rep["dc_removed"] = True

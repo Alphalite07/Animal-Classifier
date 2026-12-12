@@ -71,18 +71,28 @@ New to this? **[GETTING_STARTED.md](GETTING_STARTED.md)** explains the model in
 the top bar reveals the full DSP strip, exact telemetry, Grad-CAM, and Raven
 Pro export — every metric from `research/` is unchanged.
 
-### Full-timeline workbench (v1.0.0)
+### Full-timeline workbench (v1.1.0)
 
 Recordings open on the **whole timeline** (Fit All), never trapped in a
-4-second window. A peak-preserving overview spectrogram keeps brief whistles
-visible at any zoom-out; zoom presets (Fit All / 5m / 1m / 15s / 4s), a
-minimap brush, wheel-zoom at the cursor, drag-box zoom, and double-click
-reset navigate the full span. Playback streams continuously from any
-timestamp (1.0× / 0.5× / 0.25×) with synced minimap + spectrogram playheads.
-Keyboard: **Space** play/pause · **←/→** pan · **+/−** zoom · **0** fit all ·
-**[/]** prev/next dolphin call · **?** shortcuts popover. Uploads show
-byte-level progress with Cancel; scans can be cancelled mid-run. See
-[CHANGELOG.md](CHANGELOG.md).
+4-second window — 500 MB+ files stream from disk without loading into memory.
+A peak-preserving overview spectrogram keeps brief whistles visible at any
+zoom-out; zoom presets (Fit All / 5m / 1m / 15s / 4s), a minimap brush,
+wheel-zoom at the cursor, drag-box zoom, and double-click reset navigate the
+full span. Playback streams continuously from any timestamp (1.0× / 0.5× /
+0.25×, with optional server-side bandpass) with synced minimap +
+spectrogram playheads. Keyboard: **Space** play/pause · **←/→** pan ·
+**+/−** zoom · **0** fit all · **[/]** prev/next dolphin call · **?**
+shortcuts popover. Uploads show byte-level progress with Cancel; scans can
+be cancelled mid-run.
+
+**v1.1.0 additions:** Audio Health & DC removal (SNR, clipping, flatness,
+Nyquist warnings before any verdict); Whistle Contours (tonal-ridge tracking
+overlaid on the detail spectrogram); Human-in-the-Loop Verify/Reject with
+verified-only Raven Pro & Audacity exports and on-device site adaptation
+(`POST /adapt`); crash-resumable batch CLI (`scripts/batch_scan.py`); a
+hardened public-demo mode (`DELPHINUS_PUBLIC_DEMO=1` blocks open-local and
+caps uploads); and a Nyquist capture-rate ablation
+(`reports/nyquist_ablation.json`). See [CHANGELOG.md](CHANGELOG.md).
 
 Benchmark scripts (real OpenWhistle, CC BY 4.0):
 
@@ -130,8 +140,10 @@ Top sources this platform depends on:
 
 ```bibtex
 @misc{dolphin_acoustic_intelligence,
+  author = {DELPHINUS contributors},
   title  = {Dolphin Acoustic Intelligence: leakage-proof classification
             and similarity search for dolphin vocalisations},
+  version = {1.1.0},
   year   = {2026},
   howpublished = {\url{https://github.com/Alphalite07/Animal-Classifier}},
   note   = {Underlying literature: research/references.json (canonical registry);

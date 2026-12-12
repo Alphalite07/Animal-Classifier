@@ -21,3 +21,17 @@ venv/
 web/dist/
 web/node_modules/
 data/uploads/
+# HITL review store (runtime-generated per-audio JSON; never tracked)
+data/hitl/
+# pytest / tooling caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+coverage.xml
+htmlcov/
+.ipynb_checkpoints/
+# local scratch / temp outputs
+*.tmp
+*.log
+scratch/
+tmp/

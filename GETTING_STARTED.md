@@ -35,8 +35,9 @@ Press **?** inside the app for the full shortcut list. The whole-recording
 summary at the top always describes the entire file; the verdict below it
 describes only the window you're looking at.
 
-Docker (v1.0.0): `docker build -t delphinus:1.0.0 .` then
-`docker run -p 8000:8000 delphinus:1.0.0`.
+Docker (v1.1.0): `docker build -t delphinus:1.1.0 .` then
+`docker run -p 8000:8000 delphinus:1.1.0` (add `-e DELPHINUS_PUBLIC_DEMO=1`
+for a hardened public deployment — see [SECURITY.md](SECURITY.md)).
 
 ## Quickstart in code (10 lines)
 

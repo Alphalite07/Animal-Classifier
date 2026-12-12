@@ -2,7 +2,6 @@
 option, and a CNN+Transformer hybrid. All take (B, n_mels, T) log-mel input
 and expose `embedding()` (penultimate, L2-normalisable) for search."""
 from __future__ import annotations
-import numpy as np
 
 try:
     import torch

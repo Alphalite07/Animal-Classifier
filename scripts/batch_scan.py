@@ -10,7 +10,7 @@ Usage:
   python scripts/batch_scan.py path/to/audio_dir --out scans.jsonl [--threshold 0.55]
 """
 from __future__ import annotations
-import argparse, hashlib, json, os, sys, time
+import argparse, json, os, sys, time
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))

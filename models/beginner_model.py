@@ -54,7 +54,6 @@ def _features(y: np.ndarray) -> np.ndarray:
 def _explain(label: str, probs: dict, stats: dict) -> str:
     """One plain-English sentence a beginner can act on."""
     peak_khz = stats.get("peak_freq_hz", 0) / 1000.0
-    flat = stats.get("flatness_mean", 0)
     if label == "whistle":
         return (f"Strong narrow tone peaking around {peak_khz:.1f} kHz — "
                 f"typical of bottlenose communication whistles.")

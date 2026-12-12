@@ -35,7 +35,6 @@ def analyze_audio_health(y: np.ndarray, sr: int) -> dict:
     n = len(y) // frame
     if n >= 4:
         fr = np.sqrt((y[:n * frame].reshape(n, frame).astype(np.float64) ** 2).mean(axis=1) + 1e-12)
-        k = max(1, int(0.1 * n))
         noise = float(np.percentile(fr, 10))
         signal = float(np.percentile(fr, 90))
         snr_db = float(20 * np.log10((signal + 1e-12) / (noise + 1e-12)))

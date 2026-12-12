@@ -19,3 +19,10 @@ requests>=2.28
 httpx2>=2.0
 # Chunked multipart uploads in the FastAPI test-suite (CI must never skip these)
 python-multipart>=0.0.9
+# Test runner (declared here so `pip install -r requirements.txt` is a complete dev env;
+# CI installs it explicitly too)
+pytest>=7.4
+# Optional research extras — imported lazily, guarded so the app runs without them:
+#   transformers (models/foundation_probe.py Wav2Vec2/AST probe)
+#   pyarrow      (Hugging Face datasets cache in scripts/fetch_openwhistle.py)
+#   pyyaml       (CITATION.cff validation in tests/test_references.py)

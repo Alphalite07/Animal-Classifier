@@ -12,12 +12,11 @@ import numpy as np
 import soundfile as sf
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from feature_extraction.features import feature_vector, log_mel
+from feature_extraction.features import feature_vector
 from preprocessing.audio import preprocess
 from evaluation.leakage import leakage_diagnostic, grouped_folds, audit_sessions
 from evaluation.metrics import full_report
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import balanced_accuracy_score, f1_score
 
 MANIFEST = os.path.join(os.path.dirname(__file__), "..", "data", "manifests", "real_benchmark_manifest.csv")
 SR16 = 16000  # analysis SR for features (whistles are tonal; 96k kept in manifest)

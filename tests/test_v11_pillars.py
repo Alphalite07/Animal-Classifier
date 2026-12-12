@@ -128,3 +128,40 @@ def test_nyquist_report_exists():
         pytest.skip("run scripts/science_suite.py --nyquist (CI skips heavy science)")
     d = json.load(open(p))
     assert "96000" in d["rates"] and "22050" in d["rates"]
+
+
+# ------------------------------------------- audit regressions (v1.1.0 checkup)
+def test_api_rejects_malformed_spans_speed_and_bandpass(client_and_audio):
+    """Malformed query params must return clean 400 JSON, never a 500."""
+    c, aid = client_and_audio
+    bad = [
+        f"/api/audio/{aid}/spectrogram?start=-1&end=0.5",
+        f"/api/audio/{aid}/spectrogram?start=2&end=1",
+        f"/api/audio/{aid}/spectrogram?bp_low=5000&bp_high=1000",
+        f"/api/audio/{aid}/clip?start=0&end=1&speed=99",
+        f"/api/audio/{aid}/clip?start=0&end=1&speed=0",
+        f"/api/audio/{aid}/stream?speed=99",
+    ]
+    for url in bad:
+        r = c.get(url)
+        assert r.status_code == 400, (url, r.status_code, r.text)
+
+
+def test_public_demo_upload_cap_and_ext_allowlist(tmp_path, monkeypatch):
+    """In public-demo mode: bad extensions -> 415, oversize uploads -> 413."""
+    import api.main as m
+    monkeypatch.setattr(m, "PUBLIC_DEMO", True)
+    monkeypatch.setattr(m, "PUBLIC_UPLOAD_MAX_BYTES", 1024)
+    pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient
+    c = TestClient(m.app, raise_server_exceptions=False)
+    before = set(os.listdir(m.UPLOAD_DIR))
+    bad_ext = c.post("/api/audio/upload",
+                     files={"file": ("evil.exe", b"MZ", "application/octet-stream")})
+    assert bad_ext.status_code == 415
+    big = c.post("/api/audio/upload",
+                 files={"file": ("big.wav", b"\x00" * 4096, "audio/wav")})
+    assert big.status_code == 413
+    # spool files from rejected uploads must be cleaned up (no new up_* files)
+    new_files = [p for p in set(os.listdir(m.UPLOAD_DIR)) - before if p.startswith("up_")]
+    assert new_files == [], new_files

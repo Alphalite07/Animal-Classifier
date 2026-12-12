@@ -102,7 +102,6 @@ def _cite_line(ref: dict) -> str:
 
 
 def references_md(data: dict) -> str:
-    cat_label = {c["id"]: c["label"] for c in data["categories"]}
     out = [
         "# References",
         "",

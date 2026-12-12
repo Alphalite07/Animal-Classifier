@@ -12,7 +12,6 @@ on the 22050 Hz analysis pipeline in feature_extraction/models.
 """
 from __future__ import annotations
 import html as _html
-import io
 import json
 import numpy as np
 

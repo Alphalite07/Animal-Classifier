@@ -10,7 +10,6 @@ and reports the inflation gap explicitly — the recommended reporting
 practice from Frey (2026).
 """
 from __future__ import annotations
-import hashlib
 import numpy as np
 from sklearn.model_selection import StratifiedGroupKFold, StratifiedKFold
 from sklearn.metrics import accuracy_score, balanced_accuracy_score, f1_score
