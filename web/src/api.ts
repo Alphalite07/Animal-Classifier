@@ -19,6 +19,47 @@ export interface SpectrogramPayload {
   axis: "mel" | "stft"; fft: number; mode: string; shape: number[];
   z: number[][]; gradcam?: number[][];
 }
+export interface AudioHealth {
+  sample_rate: number; nyquist_hz: number; duration_s: number; rms: number; peak: number;
+  dc_offset: number; clipping_pct: number; snr_db: number; spectral_flatness: number;
+  bandwidth_hz: number; warnings: string[]; ok: boolean; audio_id?: string;
+}
+export interface Contour {
+  points: [number, number][]; n_points: number; f0_median_hz: number | null;
+  f_min_hz: number | null; f_max_hz: number | null; duration_s: number; sweep_hz: number;
+  audio_id?: string; start_s?: number;
+}
+export interface ReviewRec {
+  event_index?: number; start_s?: number; end_s?: number; label?: string;
+  verdict: string; note?: string; reviewer?: string; ts?: number;
+}
+export async function fetchHealth(id: string): Promise<AudioHealth> {
+  const r = await fetch(`/api/audio/${id}/health`);
+  if (!r.ok) throw new Error(`Health failed (${r.status})`);
+  return r.json();
+}
+export async function fetchContour(id: string, start: number, end: number): Promise<Contour> {
+  const r = await fetch(`/api/audio/${id}/contour?start=${start}&end=${end}`);
+  if (!r.ok) throw new Error(`Contour failed (${r.status})`);
+  return r.json();
+}
+export async function verifyEvent(id: string, body: Record<string, unknown>): Promise<{ ok: boolean; n_reviews: number }> {
+  const r = await fetch(`/api/audio/${id}/verify`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Verify failed (${r.status})`);
+  return r.json();
+}
+export async function fetchReviews(id: string): Promise<{ reviews: ReviewRec[]; confirmed: number; rejected: number }> {
+  const r = await fetch(`/api/audio/${id}/reviews`);
+  if (!r.ok) throw new Error(`Reviews failed (${r.status})`);
+  return r.json();
+}
+export async function adaptModel(id: string): Promise<Record<string, unknown>> {
+  const r = await fetch(`/api/audio/${id}/adapt`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Adapt failed (${r.status})`);
+  return r.json();
+}
 export interface ClassifyResult {
   label: string; confidence: number; peak_freq_hz?: number;
   bandwidth_hz?: number; probs: Record<string, number>;

@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   uploadWithProgress, openLocal, deleteAudio, fetchSpectrogram, classifyWindow, clipUrl,
   scanAudio, cancelJob, setScanJobListener, fmtClock, fmtDur, fmtBytes, PLAIN,
+  fetchHealth, fetchContour, verifyEvent, fetchReviews, adaptModel,
   type AudioMeta, type DetectedEvent, type SpectrogramPayload, type ClassifyResult,
+  type AudioHealth, type Contour, type ReviewRec,
 } from "../api";
 import SpectrogramCanvas from "../components/SpectrogramCanvas";
 import Minimap from "../components/Minimap";
@@ -57,6 +59,11 @@ export default function ListenDetect({ research, modelPreset }: Props) {
   const [mode, setMode] = useState<"logmel" | "pcen" | "stft">("logmel");
   const [gradcam, setGradcam] = useState(false);
   const [showDsp, setShowDsp] = useState(false);
+  const [health, setHealth] = useState<AudioHealth | null>(null);
+  const [contour, setContour] = useState<Contour | null>(null);
+  const [showContour, setShowContour] = useState(false);
+  const [reviews, setReviews] = useState<ReviewRec[]>([]);
+  const [adaptMsg, setAdaptMsg] = useState("");
 
   const cancelScanRef = useRef<(() => void) | null>(null);
   const cancelUploadRef = useRef<(() => void) | null>(null);
@@ -78,6 +85,39 @@ export default function ListenDetect({ research, modelPreset }: Props) {
     if (view) return view;
     return { start: 0, end: duration || 4 };
   }, [audio, view, duration]);
+
+  // Pillar 4/3: load health + persisted reviews whenever a recording opens
+  useEffect(() => {
+    if (!audio?.id) { setHealth(null); setReviews([]); return; }
+    fetchHealth(audio.id).then(setHealth).catch(() => setHealth(null));
+    fetchReviews(audio.id).then((d) => setReviews(d.reviews)).catch(() => setReviews([]));
+  }, [audio?.id]);
+
+  // Pillar 5: contour for the visible span (Research + toggle on)
+  useEffect(() => {
+    if (!audio?.id || !showContour) { setContour(null); return; }
+    const v = effectiveView;
+    fetchContour(audio.id, v.start, Math.min(v.end, v.start + 60))
+      .then(setContour).catch(() => setContour(null));
+  }, [audio?.id, showContour, effectiveView.start, effectiveView.end]);
+
+  const reviewVerdict = async (e: DetectedEvent, idx: number, verdict: string) => {
+    if (!audio) return;
+    try {
+      await verifyEvent(audio.id, { verdict, event_index: idx, start_s: e.start_s, end_s: e.end_s, label: e.label });
+      const d = await fetchReviews(audio.id);
+      setReviews(d.reviews);
+    } catch (err) { setError(String(err)); }
+  };
+
+  const doAdapt = async () => {
+    if (!audio) return;
+    setAdaptMsg("Adapting…");
+    try {
+      const r = await adaptModel(audio.id) as any;
+      setAdaptMsg(`Adapted on ${r.n_confirmed} confirmed clips · hold-out accuracy ${(r.holdout_accuracy * 100).toFixed(1)}% · classes: ${(r.classes ?? []).join(", ")}`);
+    } catch (err) { setAdaptMsg(String(err)); }
+  };
 
   const bp = useMemo<{ lo?: number; hi?: number }>(() => {
     if (cleanNoise) return { lo: 2000, hi: 24000 };
@@ -486,7 +526,7 @@ export default function ListenDetect({ research, modelPreset }: Props) {
       </div>
 
       {/* hero spectrogram */}
-      <SpectrogramCanvas data={spec} height={380}
+      <SpectrogramCanvas contour={showContour ? (contour?.points ?? []) : undefined} data={spec} height={380}
         playheadS={playheadRef.current + playheadTick * 0}
         events={events} totalDuration={duration} stale={specStale}
         onSeek={(s) => seekTo(s)}
@@ -503,6 +543,21 @@ export default function ListenDetect({ research, modelPreset }: Props) {
         <p className="note mt-1 text-amber">
           Wide view — click a dolphin moment or zoom in to inspect single-call confidence &amp; Grad-CAM.
         </p>
+      )}
+      {health && (
+        <div className="mt-2 flex flex-wrap items-center gap-2" aria-label="Audio health">
+          <span className={`pill ${health.ok ? "on" : ""}`} title={health.warnings.join(" · ") || "Audio looks clean"}>
+            {health.ok ? "✓ Audio health OK" : "⚠ Audio health"} · SNR {health.snr_db.toFixed(1)} dB · peak {health.peak.toFixed(2)}
+          </span>
+          {health.warnings.map((w) => (
+            <span key={w} className="note text-amber">{w}</span>
+          ))}
+          {research && (
+            <button className={`pill ${showContour ? "on" : ""}`} onClick={() => setShowContour(!showContour)}>
+              Whistle contour{contour ? ` · ${contour.n_points} pts · median ${contour.f0_median_hz?.toFixed(0) ?? "—"} Hz` : ""}
+            </button>
+          )}
+        </div>
       )}
 
       {/* research DSP strip */}
@@ -587,6 +642,10 @@ export default function ListenDetect({ research, modelPreset }: Props) {
                   <>
                     <a className="ghost-btn" href={audio ? `/api/audio/${audio.id}/raven${scanJobId ? `?job_id=${scanJobId}` : ""}` : "#"}
                       download="raven_selection_table.txt">Export Raven Pro (.txt)</a>
+                    <a className="ghost-btn" href={audio ? `/api/audio/${audio.id}/raven-verified` : "#"}
+                      download="raven_verified.txt">Verified-only Raven</a>
+                    <a className="ghost-btn" href={audio ? `/api/audio/${audio.id}/audacity?verified_only=true` : "#"}
+                      download="audacity_labels.txt">Audacity Labels</a>
                     <button className="ghost-btn" onClick={() => download("events.json", JSON.stringify(events, null, 2), "application/json")}>Export JSON</button>
                   </>
                 )}
@@ -646,9 +705,28 @@ export default function ListenDetect({ research, modelPreset }: Props) {
                     <span className="mono text-[12px] text-secondary">{e.confidence_pct >= 80 ? "High" : e.confidence_pct >= 60 ? "Medium" : "Low"} {e.confidence_pct}%</span>
                     {research && <span className="note block mono">{(e.peak_freq_hz / 1000).toFixed(2)} kHz peak</span>}
                   </button>
+                  {research && (
+                    <div className="flex items-center gap-1 pb-2 pl-1">
+                      <button className="pill !py-0.5 !text-[11px]" onClick={() => reviewVerdict(e, i, "confirmed")}>✓ Verify</button>
+                      <button className="pill !py-0.5 !text-[11px]" onClick={() => reviewVerdict(e, i, "rejected")}>✗ Reject</button>
+                      {reviews.some((r) => r.verdict === "confirmed" && Math.abs((r.start_s ?? -1) - e.start_s) < 0.01) && (
+                        <span className="note text-signal">verified ✓</span>
+                      )}
+                      {reviews.some((r) => r.verdict === "rejected" && Math.abs((r.start_s ?? -1) - e.start_s) < 0.01) && (
+                        <span className="note text-amber">rejected</span>
+                      )}
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
+          )}
+          {research && reviews.length > 0 && (
+            <div className="mt-3 border-t border-hairline pt-3">
+              <div className="label-caps">Human review ({reviews.filter((r) => r.verdict === "confirmed").length} confirmed · {reviews.filter((r) => r.verdict === "rejected").length} rejected)</div>
+              <button className="ghost-btn mt-2" onClick={doAdapt}>Adapt model on verified clips (≥4)</button>
+              {adaptMsg && <p className="note mt-1">{adaptMsg}</p>}
+            </div>
           )}
         </div>
       </div>

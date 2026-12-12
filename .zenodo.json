@@ -1,0 +1,9 @@
+{
+  "title": "DELPHINUS — Open-Source Infrastructure for Reproducible Dolphin Bioacoustics",
+  "description": "Streaming listen-and-detect workbench for hours-long hydrophone recordings: full-timeline spectrogram, continuous playback, session-grouped (leakage-proof) OpenWhistle benchmarks, audio-health diagnostics, whistle-contour tracking, human-in-the-loop review, and a crash-resumable batch CLI. Research metrics are computed from reports/ and never fabricated; simulated presets are labelled as such.",
+  "creators": [{"name": "Dolphin Acoustic Intelligence contributors"}],
+  "keywords": ["marine bioacoustics", "passive acoustic monitoring", "dolphin vocalizations", "OpenWhistle", "leakage-proof evaluation", "human-in-the-loop"],
+  "license": "MIT",
+  "access_right": "open",
+  "upload_type": "software"
+}

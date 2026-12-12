@@ -1,0 +1,5 @@
+{
+  "status": "unavailable",
+  "note": "No local Watkins folder supplied. Watkins (Sayigh et al. 2016) is ingestion-supported only in this repo; supply --watkins DIR with species subfolders to run the cross-dataset test.",
+  "watkins_results": null
+}

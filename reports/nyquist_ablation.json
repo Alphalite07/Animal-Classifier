@@ -1,0 +1,34 @@
+{
+  "task": "Nyquist ablation: RF grouped-CV on OpenWhistle at native/decimated rates",
+  "rates": {
+    "96000": {
+      "nyquist_hz": 48000,
+      "balanced_accuracy": 0.6313,
+      "macro_f1": 0.6312,
+      "n": 480,
+      "sessions": 189
+    },
+    "48000": {
+      "nyquist_hz": 24000,
+      "balanced_accuracy": 0.6479,
+      "macro_f1": 0.6478,
+      "n": 480,
+      "sessions": 189
+    },
+    "24000": {
+      "nyquist_hz": 12000,
+      "balanced_accuracy": 0.6458,
+      "macro_f1": 0.6457,
+      "n": 480,
+      "sessions": 189
+    },
+    "22050": {
+      "nyquist_hz": 11025,
+      "balanced_accuracy": 0.6313,
+      "macro_f1": 0.6311,
+      "n": 480,
+      "sessions": 189
+    }
+  },
+  "note": "Features computed at fixed 16 kHz analysis rate; only the capture Nyquist ceiling varies. Whistles are tonal (<12 kHz), so expect small deltas \u2014 clicks are not in this binary task."
+}

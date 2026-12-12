@@ -25,6 +25,7 @@ function rampColor(t: number): string {
 }
 
 interface Props {
+  contour?: [number, number][];
   data: SpectrogramPayload | null;
   height?: number;
   playheadS?: number;
@@ -39,7 +40,7 @@ interface Props {
 }
 
 export default function SpectrogramCanvas({
-  data, height = 380, playheadS, events, totalDuration, stale,
+  contour, data, height = 380, playheadS, events, totalDuration, stale,
   onSeek, onHover, onZoomBox, onWheelZoom, onReset,
 }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -144,6 +145,20 @@ export default function SpectrogramCanvas({
         ctx.beginPath(); ctx.arc(Math.max(x0, mL) + 1, mT + 8, 2, 0, 7); ctx.fill();
       }
     }
+    // whistle contour (cyan ridge) — mel axis approx: map Hz linearly over Nyquist
+    if (contour && contour.length > 1) {
+      const nyq = (data.axis === "mel" ? data.analysis_rate / 2 : data.sample_rate / 2);
+      ctx.strokeStyle = "#22D3EE"; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      let started = false;
+      for (const [t, f] of contour) {
+        if (t < data.start_s || t > data.end_s) { started = false; continue; }
+        const x = mL + ((t - data.start_s) / span) * pw;
+        const y = mT + ph - (Math.min(f, nyq) / nyq) * ph;
+        if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
     // playhead
     if (playheadS != null && playheadS >= data.start_s && playheadS <= data.end_s) {
       const x = mL + ((playheadS - data.start_s) / span) * pw;
@@ -167,7 +182,7 @@ export default function SpectrogramCanvas({
       ctx.strokeStyle = "#F4F4F5"; ctx.lineWidth = 1;
       ctx.strokeRect(Math.min(d.x0, d.x1), Math.min(d.y0, d.y1), Math.abs(d.x1 - d.x0), Math.abs(d.y1 - d.y0));
     }
-  }, [data, height, playheadS, events, totalDuration, stale]);
+  }, [contour, data, height, playheadS, events, totalDuration, stale]);
 
   const pxToTime = (clientX: number) => {
     const cv = ref.current!;
