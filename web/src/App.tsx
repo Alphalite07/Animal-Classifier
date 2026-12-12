@@ -26,6 +26,7 @@ export default function App() {
       <header className="sticky top-0 z-10 border-b border-hairline bg-carbon/95 backdrop-blur">
         <div className="mx-auto flex h-[52px] max-w-workbench items-center gap-6 px-8">
           <span className="font-mono text-[13px] tracking-[0.32em]">DELPHINUS</span>
+          <span className="note mono hidden lg:inline">v1.0.0</span>
           <nav className="flex flex-1 items-center justify-center gap-1" aria-label="Primary">
             {tabs.map(([id, simpleLabel, researchLabel]) => (
               <button key={id} onClick={() => setTab(id)}

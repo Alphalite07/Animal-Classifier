@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { trainSimple } from "../api";
+import { trainSimple, resetModel } from "../api";
 
 // Guided 3-step builder. Step 1 data (built-in samples or a labelled folder
 // path on this machine), step 2 speed/style, step 3 train + activate.
@@ -14,14 +14,27 @@ export default function TrainModel({ onActivate }: Props) {
   const [result, setResult] = useState<{ accuracy: number; classes: string[]; n_train: number } | null>(null);
   const [error, setError] = useState("");
 
+  const [resetMsg, setResetMsg] = useState("");
+  const [resetting, setResetting] = useState(false);
+
   const run = async () => {
-    setStep(3); setPct(0); setResult(null); setError("");
+    setStep(3); setPct(0); setResult(null); setError(""); setResetMsg("");
     try {
-      const res = await trainSimple(style === "starter" ? dataDir : "", (p, s) => {
+      const res = await trainSimple(dataDir, (p, s) => {
         setPct(p); setPhase(s);
       });
       setResult(res); setPct(100);
-    } catch (e) { setError(String(e)); }
+    } catch (e) { setError(String(e).replace(/^Error:\s*/, "")); }
+  };
+
+  const onReset = async () => {
+    setResetting(true); setResetMsg(""); setError("");
+    try {
+      await resetModel();
+      setResult(null); setPct(0); setStep(1);
+      setResetMsg("Reset to the built-in Starter model. You can now train again in Step 3.");
+    } catch (e) { setError(String(e).replace(/^Error:\s*/, "")); }
+    finally { setResetting(false); }
   };
 
   const correct = result ? Math.round((result.accuracy ?? 0) * result.n_train / 4) : 0;
@@ -43,11 +56,20 @@ export default function TrainModel({ onActivate }: Props) {
             each holding .wav files.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <button className="pill on" onClick={() => setDataDir("")}>Built-in samples</button>
+            <button className={`pill ${dataDir === "" ? "on" : ""}`} onClick={() => setDataDir("")}>Built-in samples</button>
             <input type="text" className="min-w-[300px] flex-1" placeholder="Or folder path, e.g. D:\\my_wavs"
               value={dataDir} onChange={(e) => setDataDir(e.target.value)} />
           </div>
-          <button className="primary-btn mt-6" onClick={() => setStep(2)}>Continue</button>
+          {dataDir && (
+            <p className="note mt-1">Folder check happens at train time — a missing folder shows a clear error there.</p>
+          )}
+          <div className="mt-6 flex flex-wrap items-center gap-2">
+            <button className="primary-btn" onClick={() => setStep(2)}>Continue</button>
+            <button className="ghost-btn" onClick={() => void onReset()} disabled={resetting}>
+              {resetting ? "Resetting…" : "Reset to Default Model"}
+            </button>
+            {resetMsg && <span className="note">{resetMsg}</span>}
+          </div>
         </section>
       )}
 
@@ -84,7 +106,15 @@ export default function TrainModel({ onActivate }: Props) {
               <p className="note mt-2">{phase || "training"} · {pct}%</p>
             </>
           )}
-          {error && <p className="mt-4 text-[13px] text-amber">{error}</p>}
+          {error && (
+            <>
+              <p className="mt-4 text-[13px] text-amber">{error}</p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button className="primary-btn" onClick={() => void run()}>Try Training Again</button>
+                <button className="ghost-btn" onClick={() => setStep(1)}>Back to Step 1</button>
+              </div>
+            </>
+          )}
           {result && (
             <>
               <div className="mt-4 text-[20px] font-light">
@@ -94,7 +124,13 @@ export default function TrainModel({ onActivate }: Props) {
               <p className="note mt-1">
                 Classes: {result.classes.join(", ")} · {style === "starter" ? "Starter" : "Standard CNN"}
               </p>
-              <button className="primary-btn mt-6" onClick={onActivate}>Use My New Model</button>
+              <div className="mt-6 flex flex-wrap gap-2">
+                <button className="primary-btn" onClick={onActivate}>Use My New Model</button>
+                <button className="ghost-btn" onClick={() => void onReset()} disabled={resetting}>
+                  {resetting ? "Resetting…" : "Reset to Default Model"}
+                </button>
+              </div>
+              {resetMsg && <p className="note mt-2">{resetMsg}</p>}
             </>
           )}
         </section>

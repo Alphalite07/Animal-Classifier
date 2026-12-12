@@ -1,6 +1,9 @@
 export default function SystemDrawer() {
   return (
     <div className="border-b border-hairline bg-surface">
+      <div className="mx-auto max-w-workbench px-8 pt-4">
+        <span className="mono text-[11px] text-secondary">DELPHINUS v1.0.0</span>
+      </div>
       <div className="mx-auto grid max-w-workbench gap-6 px-8 py-5 md:grid-cols-4">
         <div>
           <div className="label-caps">Sampling</div>
