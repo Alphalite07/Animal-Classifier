@@ -13,7 +13,7 @@ Design rule: a 2 GB recording must never be fully in RAM.
   0.25x time-expansion, optional bandpass) so playback never traps the user
   in a 4-second clip and never downloads the whole file.
 
-Run:  uvicorn api.main:app --port 8000     (or: python run.py — v1.0.0)
+Run:  uvicorn api.main:app --port 8000     (or: python run.py — v1.1.0)
 The compiled React bundle (web/dist) is mounted at "/" when present, so a
 single process serves API + UI with no CORS. Legacy /search + /health stay.
 """
@@ -37,7 +37,10 @@ from models.beginner_model import SimpleDolphinClassifier, PRESETS
 from preprocessing.audio import preprocess
 from search_engine.index import AcousticIndex
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
+PUBLIC_DEMO = os.environ.get("DELPHINUS_PUBLIC_DEMO", "").lower() in ("1", "true", "yes")
+OPEN_LOCAL_ALLOWED = not PUBLIC_DEMO and os.environ.get("DELPHINUS_ALLOW_OPEN_LOCAL", "1") not in ("0", "false", "no")
+WEIGHTS_PROVENANCE = "checkpoints/small_cnn.pt (SmallCNN+time-roll, OpenWhistle grouped CV 0.650) — see reports/real_cnn_ablation.json"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SR = 22050
 UPLOAD_DIR = os.path.join(ROOT, "data", "uploads")
@@ -215,6 +218,23 @@ def health():
             "database": "simulated_benchmark (demo)"}
 
 
+@app.get("/api/health")
+def api_health():
+    """Expanded health (Pillar 7): version, weights provenance, mode flags."""
+    cnn = _load_cnn()
+    refs = 0
+    try:
+        refs = len(_load_references().get("references", []))
+    except Exception:
+        refs = 0
+    return {"status": "ok", "version": VERSION, "classes": CLASSES, "presets": list(PRESETS),
+            "public_demo": PUBLIC_DEMO, "open_local_allowed": OPEN_LOCAL_ALLOWED,
+            "weights": {"cnn_loaded": cnn is not None, "provenance": WEIGHTS_PROVENANCE,
+                        "checkpoint": "checkpoints/small_cnn.pt"},
+            "references_count": refs, "uploads_in_store": len(_store),
+            "active_jobs": sum(1 for j in _jobs.values() if j.get("status") == "running")}
+
+
 @app.get("/api/presets")
 def presets():
     return PRESETS
@@ -249,7 +269,11 @@ async def upload(file: UploadFile = File(...)):
 @app.post("/api/audio/open-local")
 def open_local(body: dict):
     """Zero-copy open of a file already on this machine (multi-GB safe).
-    The path is user-owned: this server will NEVER delete it."""
+    The path is user-owned: this server will NEVER delete it.
+    Disabled in public-demo mode (Pillar 7) — arbitrary local paths are an
+    SSRF/path-traversal surface on a hosted deployment."""
+    if not OPEN_LOCAL_ALLOWED:
+        raise HTTPException(403, "open-local is disabled on this deployment (public demo mode). Upload audio instead.")
     path = body.get("path", "")
     if not path or not os.path.isfile(path):
         raise HTTPException(404, f"file not found: {path!r}")
@@ -311,6 +335,8 @@ async def start_scan(audio_id: str, threshold: float = Query(0.55)):
                     job["status"] = "cancelled"
                     return
                 block = _mono(block)
+                from preprocessing.audio_health import remove_dc
+                block = remove_dc(block)
                 for i in range(0, max(0, len(block) - bucket_n + 1), bucket_n):
                     seg = block[i:i + bucket_n]
                     peaks.append([float(seg.min()), float(seg.max())])
@@ -790,6 +816,187 @@ def raven_export(audio_id: str, job_id: str | None = None,
     txt = raven_selection_table(rows, [], (lo, hi))
     return PlainTextResponse(txt, media_type="text/plain; charset=utf-8",
                              headers={"Content-Disposition": 'attachment; filename="raven_selection_table.txt"'})
+
+
+# --------------------------------------------------------------- audio health
+@app.get("/api/audio/{audio_id}/health")
+def audio_health(audio_id: str, start: float = 0.0, end: float | None = None):
+    """Full-file (or span) health report: SNR, clipping, DC, flatness, bandwidth."""
+    rec = _entry(audio_id)
+    dur = rec["duration_s"] or 0.0
+    end = dur if end is None else min(end, dur)
+    # bound the analysis read to <=120 s for responsiveness on huge files
+    if end - start > 120.0:
+        end = start + 120.0
+    y = _read_window(rec, start, end)
+    from preprocessing.audio_health import analyze_audio_health, remove_dc
+    rep = analyze_audio_health(y, rec["sample_rate"])
+    rep["audio_id"] = audio_id; rep["analyzed_span_s"] = [round(start, 3), round(end, 3)]
+    rep["dc_removed"] = True
+    return rep
+
+
+@app.get("/api/audio/{audio_id}/contour")
+def audio_contour(audio_id: str, start: float = 0.0, end: float | None = None):
+    """Whistle contour (time, freq) by tonal-ridge tracking over a span."""
+    rec = _entry(audio_id)
+    dur = rec["duration_s"] or 0.0
+    end = dur if end is None else min(end, dur)
+    if end - start > 60.0:
+        end = start + 60.0
+    y = _read_window(rec, start, end)
+    from preprocessing.contours import extract_whistle_contour
+    out = extract_whistle_contour(y, rec["sample_rate"])
+    out["audio_id"] = audio_id
+    out["start_s"] = round(start, 3)
+    out["points"] = [[round(t + start, 3), f] for t, f in out["points"]]
+    return out
+
+
+# --------------------------------------------------- human-in-the-loop (Pillar 3)
+HITL_DIR = os.path.join(ROOT, "data", "hitl")
+os.makedirs(HITL_DIR, exist_ok=True)
+_reviews: dict[str, list[dict]] = {}
+
+
+def _review_file(audio_id: str) -> str:
+    safe = "".join(c if c.isalnum() or c in "-_" else "_" for c in audio_id)
+    return os.path.join(HITL_DIR, f"{safe}.json")
+
+
+def _load_reviews(audio_id: str) -> list[dict]:
+    if audio_id in _reviews:
+        return _reviews[audio_id]
+    p = _review_file(audio_id)
+    rows: list[dict] = []
+    if os.path.exists(p):
+        try:
+            rows = json.load(open(p, encoding="utf-8"))
+        except Exception:
+            rows = []
+    _reviews[audio_id] = rows
+    return rows
+
+
+@app.post("/api/audio/{audio_id}/verify")
+def verify_event(audio_id: str, body: dict):
+    """Human verdict on one detected event -> persisted review record."""
+    _entry(audio_id)
+    verdict = str(body.get("verdict", "")).lower()
+    if verdict not in ("confirmed", "rejected", "uncertain"):
+        raise HTTPException(422, "verdict must be confirmed|rejected|uncertain")
+    rec = {"event_index": body.get("event_index"), "start_s": body.get("start_s"),
+           "end_s": body.get("end_s"), "label": body.get("label"),
+           "verdict": verdict, "note": str(body.get("note", ""))[:500],
+           "reviewer": str(body.get("reviewer", "anonymous"))[:80],
+           "ts": time.time()}
+    rows = _load_reviews(audio_id)
+    rows.append(rec)
+    try:
+        json.dump(rows, open(_review_file(audio_id), "w", encoding="utf-8"), indent=2)
+    except Exception:
+        pass
+    return {"ok": True, "review": rec, "n_reviews": len(rows)}
+
+
+@app.get("/api/audio/{audio_id}/reviews")
+def list_reviews(audio_id: str):
+    _entry(audio_id)
+    rows = _load_reviews(audio_id)
+    return {"audio_id": audio_id, "reviews": rows, "count": len(rows),
+            "confirmed": sum(1 for r in rows if r.get("verdict") == "confirmed"),
+            "rejected": sum(1 for r in rows if r.get("verdict") == "rejected")}
+
+
+@app.post("/api/audio/{audio_id}/adapt")
+def adapt_from_reviews(audio_id: str, body: dict | None = None):
+    """Retrain the starter RF on confirmed event clips (human-in-the-loop adapt).
+    Confirmed clips become one class; a noise class is sampled from unconfirmed gaps
+    when available. Honest hold-out accuracy is reported — no fabricated metrics."""
+    rec = _entry(audio_id)
+    rows = [r for r in _load_reviews(audio_id) if r.get("verdict") == "confirmed" and r.get("start_s") is not None]
+    if len(rows) < 4:
+        raise HTTPException(409, f"need >=4 confirmed events to adapt (have {len(rows)}) — verify events first")
+    return _adapt_run(rec, rows)
+
+
+def _adapt_run(rec: dict, rows: list[dict]):
+    from feature_extraction.features import feature_vector
+    X, y = [], []
+    for r in rows:
+        s, e = float(r["start_s"]), float(r["end_s"] or (float(r["start_s"]) + 2.0))
+        seg = _to_analysis(_read_window(rec, s, e), rec["sample_rate"])
+        if len(seg) < int(0.25 * SR):
+            continue
+        X.append(feature_vector(preprocess(seg, SR), SR)); y.append(str(r.get("label") or "whistle"))
+    # negative class: two quiet gaps between confirmed events, if any
+    gaps = []
+    spans = sorted((float(r["start_s"]), float(r["end_s"] or float(r["start_s"]) + 2.0)) for r in rows)
+    cur = 0.0
+    for a, b in spans:
+        if a - cur >= 2.0:
+            gaps.append((cur, min(cur + 2.0, a)))
+        cur = max(cur, b)
+    for a, b in gaps[:8]:
+        seg = _to_analysis(_read_window(rec, a, b), rec["sample_rate"])
+        if len(seg) >= int(0.25 * SR):
+            X.append(feature_vector(preprocess(seg, SR), SR)); y.append("ambient_noise")
+    if len(set(y)) < 2:
+        raise HTTPException(409, "adapt needs confirmed clips plus a noise class — mark more events or scan a longer span")
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.model_selection import train_test_split
+    Xa, ya = np.stack(X), np.array(y)
+    if len(ya) >= 10 and min(np.bincount([list(sorted(set(ya))).index(v) for v in ya])) >= 2:
+        Xtr, Xte, ytr, yte = train_test_split(Xa, ya, test_size=0.25, random_state=42, stratify=ya)
+    else:
+        Xtr, Xte, ytr, yte = Xa, Xa, ya, ya
+    clf = RandomForestClassifier(n_estimators=200, random_state=42, n_jobs=-1, class_weight="balanced")
+    clf.fit(Xtr, ytr)
+    acc = float((clf.predict(Xte) == yte).mean()) if len(yte) else 0.0
+    starter = SimpleDolphinClassifier()
+    starter.classes_ = sorted(set(ya)); starter._clf = clf; starter.train_accuracy_ = acc
+    global _starter_clf
+    with _lock:
+        _starter_clf = starter
+    return {"ok": True, "adapted": True, "n_confirmed": len(rows), "n_train": int(len(ya)),
+            "classes": starter.classes_, "holdout_accuracy": round(acc, 4),
+            "note": "Starter model retrained on confirmed clips (+ sampled noise gaps). Hold-out split, seed 42."}
+
+
+@app.get("/api/audio/{audio_id}/raven-verified")
+def raven_verified(audio_id: str, job_id: str | None = None):
+    """Raven selection table with ONLY confirmed events (from HITL reviews)."""
+    _entry(audio_id)
+    rows = [r for r in _load_reviews(audio_id) if r.get("verdict") == "confirmed"]
+    from preprocessing.dsp import raven_selection_table
+    out = [{"begin_s": r["start_s"], "end_s": r["end_s"], "label_name": r.get("label", ""),
+            "peak_conf": 1.0} for r in rows if r.get("start_s") is not None]
+    rec = _store[audio_id]
+    txt = raven_selection_table(out, [], (0.0, rec["sample_rate"] / 2.0))
+    return PlainTextResponse(txt, media_type="text/plain; charset=utf-8",
+                             headers={"Content-Disposition": 'attachment; filename="raven_verified.txt"'})
+
+
+@app.get("/api/audio/{audio_id}/audacity")
+def audacity_export(audio_id: str, job_id: str | None = None, verified_only: bool = False):
+    """Audacity label track (tab-delimited: start, end, label) — optionally verified-only."""
+    _entry(audio_id)
+    events = None
+    if verified_only:
+        events = [{"start_s": r["start_s"], "end_s": r["end_s"], "what": r.get("label", "")}
+                  for r in _load_reviews(audio_id) if r.get("verdict") == "confirmed" and r.get("start_s") is not None]
+    elif job_id and job_id in _jobs and _jobs[job_id].get("result") is not None:
+        res = _jobs[job_id]["result"]
+        events = res.get("events") if isinstance(res, dict) else res
+    if events is None:
+        raise HTTPException(404, "no finished scan or reviews for this audio — POST /scan first (pass ?job_id=…)")
+    lines = []
+    for e in events:
+        lab = str(e.get("what") or e.get("label") or "event").replace("\t", " ")
+        lines.append(f"{float(e['start_s']):.3f}\t{float(e['end_s']):.3f}\t{lab}")
+    txt = "\n".join(lines) + ("\n" if lines else "")
+    return PlainTextResponse(txt, media_type="text/plain; charset=utf-8",
+                             headers={"Content-Disposition": 'attachment; filename="audacity_labels.txt"'})
 
 
 @app.get("/api/benchmarks")

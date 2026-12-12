@@ -92,6 +92,8 @@ def preprocess(y: np.ndarray, sr: int, cfg: dict | None = None) -> np.ndarray:
     a = cfg.get("audio", {})
     target_sr = int(a.get("sample_rate", 22050))
     y = to_mono(y)
+    if len(y):
+        y = (y - float(np.mean(y))).astype(np.float32)  # DC removal (Pillar 4)
     y = resample(y, int(sr), target_sr)
     lo, hi = a.get("bandpass_hz", [100, 10000])
     y = bandpass(y, target_sr, float(lo), float(hi))
