@@ -25,7 +25,10 @@ export default function App() {
       {/* 52px top bar */}
       <header className="sticky top-0 z-10 border-b border-hairline bg-carbon/95 backdrop-blur">
         <div className="mx-auto flex h-[52px] max-w-workbench items-center gap-6 px-8">
-          <span className="font-mono text-[13px] tracking-[0.32em]">DELPHINUS</span>
+          <span className="flex items-center gap-2.5">
+            <svg width="18" height="18" viewBox="0 0 32 32" aria-hidden="true" className="shrink-0"><rect x="0.5" y="0.5" width="31" height="31" rx="7" fill="#09090B" stroke="#27272A"/><path d="M6 20C10 20 12 11 16.5 10.5C20 10.1 22 12.5 26 12" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M6 24C10 24 12.5 16.5 16.5 15.8C19.5 15.3 22 17 26 16.5" stroke="#F4F4F5" stroke-opacity="0.45" stroke-width="1.4" stroke-linecap="round" fill="none"/></svg>
+            <span className="font-mono text-[13px] tracking-[0.32em]">DELPHINUS</span>
+          </span>
           <span className="note mono hidden lg:inline">v1.1.0</span>
           <nav className="flex flex-1 items-center justify-center gap-1" aria-label="Primary">
             {tabs.map(([id, simpleLabel, researchLabel]) => (
