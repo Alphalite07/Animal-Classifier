@@ -4,19 +4,6 @@ All notable changes to DELPHINUS are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
-
-### Added
-
-- **Verified bibliography & attribution system** (49 references, 6 categories):
-  canonical registry `research/references.json` → generated `references.bib`,
-  `REFERENCES.md`, `PAPER_DATABASE.md` via `scripts/sync_references.py`;
-  `CITATION.cff` core `references:`; **Benchmarks → Scientific References &
-  Attribution** panel (category pills, search, Copy BibTeX, .bib download)
-  served by `GET /api/references` + `GET /api/references/bibtex`, linked from
-  the System drawer. Every citation web-verified (DOI/arXiv/URL) with a
-  `used_in` codebase location; 7 new tests (38 total).
-
 ## [1.0.0] — 2026-12-12
 
 First production release: a full-timeline listen-and-detect workbench for
@@ -59,6 +46,17 @@ hours-long hydrophone recordings.
   fix, and a React Error Boundary.
 - Train wizard end-to-end with path validation, activation, and **Reset to
   Default Model**.
+- **Verified bibliography & attribution system** (49 references, 6 categories):
+  canonical registry `research/references.json` → generated `references.bib`,
+  `REFERENCES.md`, `PAPER_DATABASE.md` via `scripts/sync_references.py`;
+  `CITATION.cff` (CFF 1.2.0) core `references:`; **Benchmarks → Scientific
+  References & Attribution** panel (category pills, search, Copy BibTeX, .bib
+  download) served by `GET /api/references` + `GET /api/references/bibtex`,
+  linked from the System drawer. Every citation web-verified (DOI/arXiv/URL)
+  with a `used_in` codebase location; 7 new tests (38 total).
+- Simple/Research modes with state preservation and the beginner front door
+  `SimpleDolphinClassifier` (`models/beginner_model.py`); real OpenWhistle
+  audio benchmarks alongside the clearly-labelled simulated suite.
 - Release packaging: polished `run.py` (`--host/--port/--open`), multi-stage
   `Dockerfile` + `.dockerignore`, this changelog, and consistent `1.0.0`
   versioning across the API, web bundle, citation file, System drawer, and

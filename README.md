@@ -52,7 +52,7 @@ pip install -r requirements.txt
 cd web && npm ci && npm run build && cd ..   # React UI -> web/dist
 python run.py                                # app at http://localhost:8000 (Simple mode by default)
 python run.py --open                         # optional: also open your browser
-python -m pytest -q                          # 31 tests
+python -m pytest -q                          # 38 tests
 ```
 
 **Docker** (v1.0.0): `docker build -t delphinus:1.0.0 .` then
