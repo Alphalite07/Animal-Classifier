@@ -1,10 +1,10 @@
 # Dolphin Acoustic Intelligence
 
 [![CI](https://github.com/Alphalite07/Animal-Classifier/actions/workflows/ci.yml/badge.svg)](https://github.com/Alphalite07/Animal-Classifier/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.0.0-blue)
+![Version](https://img.shields.io/badge/version-1.1.0-blue)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
-![Tests](https://img.shields.io/badge/tests-38%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-49%20passing-brightgreen)
 
 Research platform for dolphin call-type classification, acoustic similarity
 search, and **leakage-proof evaluation** (session-grouped CV), grounded in
@@ -52,11 +52,11 @@ pip install -r requirements.txt
 cd web && npm ci && npm run build && cd ..   # React UI -> web/dist
 python run.py                                # app at http://localhost:8000 (Simple mode by default)
 python run.py --open                         # optional: also open your browser
-python -m pytest -q                          # 38 tests
+python -m pytest -q                          # 49 tests
 ```
 
-**Docker** (v1.0.0): `docker build -t delphinus:1.0.0 .` then
-`docker run -p 8000:8000 delphinus:1.0.0`.
+**Docker** (v1.1.0): `docker build -t delphinus:1.1.0 .` then
+`docker run -p 8000:8000 delphinus:1.1.0`.
 
 New to this? **[GETTING_STARTED.md](GETTING_STARTED.md)** explains the model in
 3 steps (see also the in-app **Train Model** wizard). The `Research` toggle in

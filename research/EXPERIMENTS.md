@@ -16,6 +16,9 @@
 | E12 | **Real ablations** SmallCNN grouped CV | Real | log-mel 0.613 → +time-roll **0.650** (helps!); PCEN 0.615 (≈log-mel) | **Reverses E4** (time-roll hurt synthetic); PCEN mixed-negative synthetic (E3) → neutral real. Synthetic ablations do not transfer |
 | E13 | **Foundation probe** OpenWhistle-Wav2Vec2.0-10pct (94.4M, 768-d, CPU) | Real | Bal-acc 0.535, ECE 0.315; McNemar vs RF p=0.0022 (**RF significantly better**) | Negative on this subset: frozen 10%-pretrained probe + mean pooling underperforms; fine-tuning / more data needed. AVES-Stage-2 attempt failed on SR handling initially, fell back cleanly |
 
+| E14 | **Nyquist ablation** RF grouped CV (scripts/science_suite.py) | Real (480 clips) | Bal-acc 0.631 @96k → 0.648 @48k → 0.646 @24k → 0.631 @22.05k | Tonal whistles tolerate decimation; no click claims (binary whistle-vs-noise task). See reports/nyquist_ablation.json |
+| E15 | **Watkins cross-dataset harness** | — | Not run: no local legally-obtained Watkins folder supplied | Ingestion-supported only; harness ready, results never fabricated. See reports/watkins_cross_dataset.json |
+
 Real-data numbers from the literature (for context, NOT this project):
 Frey 2026 Watkins — RF species acc 97% random → 74% tape-grouped (bal-acc
 89%→49%); Perch 2.0 embeddings bal-acc 69% grouped. OpenWhistle —

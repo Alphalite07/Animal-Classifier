@@ -4,6 +4,45 @@ All notable changes to DELPHINUS are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] — 2026-12-13
+
+Publication-grade upgrade: audio-health diagnostics, whistle contours,
+human-in-the-loop review, a crash-resumable batch CLI, science suites on
+real OpenWhistle data, and a public-demo security mode.
+
+### Added
+
+- **Audio health (Pillar 4)**: `preprocessing/audio_health.py` — SNR,
+  clipping %, DC offset (with automatic DC removal in `preprocess()` and the
+  scan path), spectral flatness, bandwidth, plain-English warnings.
+  `GET /api/audio/{id}/health` + a ⚠ badge in the workbench.
+- **Whistle contours (Pillar 5)**: `preprocessing/contours.py` tonal-ridge
+  tracking; `GET /api/audio/{id}/contour`, cyan overlay on the spectrogram
+  with median-F0 telemetry.
+- **Human-in-the-loop (Pillar 3)**: per-event ✓ Verify / ✗ Reject persisted
+  to `data/hitl/<audio_id>.json`; verified-only Raven + Audacity label
+  exports; `POST /api/audio/{id}/adapt` retrains the starter RF on confirmed
+  clips with an honest hold-out accuracy.
+- **Science (Pillars 1–2)**: `scripts/science_suite.py` — full OpenWhistle
+  registry (480 rows, sha256, session/onset/offset),
+  `python scripts/science_suite.py --registry --all`; **Nyquist ablation**
+  (real numbers in `reports/nyquist_ablation.json`: RF grouped bal-acc
+  0.631 @96k → 0.648 @48k → 0.646 @24k → 0.631 @22.05k — tonal whistles
+  tolerate decimation), and an honest Watkins cross-dataset harness
+  (`reports/watkins_cross_dataset.json` = unavailable without a local
+  folder; no Watkins results fabricated).
+- **Batch CLI (Pillar 6)**: `scripts/batch_scan.py` — crash-resumable JSONL
+  scanner (path+size+mtime keys, fsync per row, resume skips finished files).
+- **Security (Pillar 7)**: `DELPHINUS_PUBLIC_DEMO=1` disables open-local
+  (403 with a clear message); expanded `GET /api/health` (weights provenance,
+  mode flags, reference count). `.zenodo.json` + HF Spaces guide in
+  `docs/DEPLOYMENT.md`.
+
+### Changed
+
+- Version `1.1.0` across API, `run.py`, web bundle, `CITATION.cff`
+  (date-released 2026-12-13), and README. Test suite grows 38 → 49.
+
 ## [1.0.0] — 2026-12-12
 
 First production release: a full-timeline listen-and-detect workbench for
@@ -81,5 +120,6 @@ hours-long hydrophone recordings.
 - Preserved legacy `/health` and `/search`; real OpenWhistle benchmarks
   and negative-result reporting kept intact.
 
+[1.1.0]: https://github.com/Alphalite07/Animal-Classifier/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Alphalite07/Animal-Classifier/releases/tag/v1.0.0
 [0.3.0]: https://github.com/Alphalite07/Animal-Classifier/releases/tag/v0.3.0
