@@ -16,8 +16,116 @@ import {
   synthesizePreset,
 } from "./demo/browserAudioEngine";
 
+import {
+  computeBrowserPodIntelligence,
+  listBrowserCatalog,
+  saveBrowserCatalogVoice,
+  synthesizePodDialogue,
+} from "./demo/browserPodIntelligence";
+
 export const IS_STATIC_DEMO = import.meta.env.VITE_DEMO_MODE === "static";
 export { buildAudacityText, buildClipBlob, buildRavenText };
+
+export interface PodVoiceCatalogEntry {
+  id: string; name: string; template_contour: number[]; notes?: string; source_audio?: string; updated_at?: string;
+}
+export interface PodIntelligencePayload {
+  version: string;
+  audio_id?: string;
+  duration_s: number;
+  n_events: number;
+  summary: string;
+  scope_note: string;
+  repertoire_counts: Record<string, number>;
+  events: any[];
+  sigid: {
+    voices: {
+      voice_id: string; status: string; is_sigid: boolean; count: number;
+      mean_similarity: number; event_ids: string[]; timestamps_s: number[];
+      template_contour: number[]; catalog_match: string | null;
+    }[];
+    subvariants: any[];
+    n_whistles_analyzed: number;
+    n_signature_candidates: number;
+    min_pod_size: number;
+    citation: string;
+  };
+  conversations: {
+    exchanges: any[];
+    n_exchanges: number;
+    vocal_copies: any[];
+    n_vocal_copies: number;
+    permutation_test: {
+      observed_exchanges: number; null_mean: number; null_std: number;
+      z_score: number; p_value: number; n_permutations: number;
+      significant_005: boolean; note: string;
+    };
+    graph: {
+      nodes: { id: string; label: string; count: number; in_degree: number; out_degree: number; degree_centrality: number }[];
+      edges: { source: string; target: string; count: number; mean_latency_s: number; vocal_copies: number }[];
+      n_nodes: number; n_edges: number; reciprocity_index: number; density: number;
+    };
+    transcript: {
+      event_id: string; start_s: number; end_s: number; voice_id: string;
+      call_type: string; plain_name: string; confidence: number;
+      reply_latency_s: number | null; is_vocal_copy: boolean;
+      evidence: string; literature_cue: string; citation: string; scope_note: string;
+    }[];
+    citation: string;
+  };
+  syntax: {
+    sequence: string[]; vocab: string[]; n_tokens: number; n_types: number;
+    h1_bits: number; h2_bits: number; max_entropy_bits: number; redundancy: number;
+    markov: { labels: string[]; matrix: number[][] };
+    motifs: any[];
+    zipf: { ranks: number[]; counts: number[]; labels: string[]; slope: number };
+    citation: string;
+  };
+  atlas: {
+    event_id: string; x: number; y: number; start_s: number; end_s: number;
+    voice_id: string; call_type: string; plain_name: string; f_peak_hz: number; novelty_score: number;
+  }[];
+  novel_calls: {
+    event_id: string; start_s: number; end_s: number; voice_id: string; plain_name: string; novelty_score: number;
+  }[];
+  atlas_explained_variance: number[];
+  context: {
+    window_s: number; primary_context: string;
+    segments: { start_s: number; end_s: number; state: string; n_events: number; rationale: string }[];
+    state_durations_s: Record<string, number>; scope_note: string;
+  };
+}
+
+export async function fetchPodIntelligence(id: string, refresh = false): Promise<PodIntelligencePayload> {
+  if (IS_STATIC_DEMO) return computeBrowserPodIntelligence(id);
+  const r = await fetch(`/api/audio/${id}/pod-intelligence${refresh ? "?refresh=true" : ""}`);
+  if (!r.ok) throw new Error(`Pod intelligence failed (${r.status})`);
+  return r.json();
+}
+export async function fetchPodCatalog(): Promise<PodVoiceCatalogEntry[]> {
+  if (IS_STATIC_DEMO) return listBrowserCatalog();
+  const r = await fetch("/api/pod/catalog");
+  if (!r.ok) return [];
+  const d = await r.json();
+  return d.voices ?? [];
+}
+export async function savePodVoice(body: {
+  name: string; template_contour: number[]; notes?: string; source_audio?: string; id?: string;
+}): Promise<PodVoiceCatalogEntry> {
+  if (IS_STATIC_DEMO) return saveBrowserCatalogVoice(body);
+  const r = await fetch("/api/pod/catalog", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Save voice failed (${r.status})`);
+  const d = await r.json();
+  return d.voice;
+}
+export function graphmlUrl(id: string): string {
+  return `/api/audio/${id}/social.graphml`;
+}
+export function ravenV2Url(id: string): string {
+  return `/api/audio/${id}/raven-v2`;
+}
 
 export interface AudioMeta {
   id: string; name: string; display_name?: string; format: string;
@@ -90,7 +198,7 @@ export async function adaptModel(id: string): Promise<Record<string, unknown>> {
   return r.json();
 }
 export async function fetchSample(kind: string): Promise<AudioMeta> {
-  if (IS_STATIC_DEMO) return synthesizePreset(kind).meta;
+  if (IS_STATIC_DEMO) return (kind === "pod_dialogue" ? synthesizePodDialogue() : synthesizePreset(kind)).meta;
   const r = await fetch(`/api/samples/${kind}`);
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || "sample unavailable");
   return r.json();
@@ -209,8 +317,8 @@ export async function fetchBasins(): Promise<BasinSummary[]> {
 }
 export async function fetchSystemHealth(): Promise<Record<string, any> | null> {
   if (IS_STATIC_DEMO) {
-    const refs = await fetchReferences().catch(() => ({ count: 53 }));
-    return { status: "ok", version: "1.2.0", runtime: "browser-demo (Web Audio)", references_count: refs.count };
+    const refs = await fetchReferences().catch(() => ({ count: 61 }));
+    return { status: "ok", version: "2.0.0", runtime: "browser-demo (Web Audio)", references_count: refs.count };
   }
   const r = await fetch("/api/health");
   if (!r.ok) return null;

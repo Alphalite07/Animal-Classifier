@@ -16,9 +16,16 @@ import StreamingPlayer from "../components/StreamingPlayer";
 // 4-second window. Simple mode = zero-jargon defaults; Research reveals DSP,
 // exact telemetry, Grad-CAM, Raven export. The whole-recording summary is
 // kept strictly separate from the current-window/moment verdict.
-interface Props { research: boolean; modelPreset: string; }
+interface Props {
+  research: boolean;
+  modelPreset: string;
+  externalAudio?: AudioMeta | null;
+  onAudioChange?: (meta: AudioMeta | null) => void;
+  jumpTarget?: { start: number; end: number; nonce: number } | null;
+}
 
 const SAMPLES = [
+  { name: "Pod Dialogue (18s)", file: "pod_dialogue" },
   { name: "Bottlenose Whistle", file: "whistle" },
   { name: "Click Train", file: "click" },
   { name: "Ocean Noise", file: "ambient" },
@@ -28,7 +35,7 @@ const ZOOM_PRESETS: [string, number][] = [["Fit All", -1], ["5m", 300], ["1m", 6
 const MIN_ZOOM_S = 0.2;
 const DEBOUNCE_MS = 120;
 
-export default function ListenDetect({ research, modelPreset }: Props) {
+export default function ListenDetect({ research, modelPreset, externalAudio, onAudioChange, jumpTarget }: Props) {
   const [audio, setAudio] = useState<AudioMeta | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
@@ -283,10 +290,26 @@ export default function ListenDetect({ research, modelPreset }: Props) {
     resetForNewFile(meta.id);
     audioIdRef.current = meta.id;
     setAudio(meta);
+    onAudioChange?.(meta);
     setView(null); // Fit All immediately
     playheadRef.current = 0;
     doScan(meta);
-  }, [resetForNewFile, doScan]);
+  }, [resetForNewFile, doScan, onAudioChange]);
+
+  useEffect(() => {
+    if (externalAudio && externalAudio.id !== audioIdRef.current) {
+      adoptFile(externalAudio);
+    }
+  }, [externalAudio, adoptFile]);
+
+  const lastJumpNonce = useRef(-1);
+  useEffect(() => {
+    if (jumpTarget && jumpTarget.nonce !== lastJumpNonce.current && audio) {
+      lastJumpNonce.current = jumpTarget.nonce;
+      seekTo(jumpTarget.start);
+      setViewport(Math.max(0, jumpTarget.start - 0.5), Math.min(duration || jumpTarget.end + 1, jumpTarget.end + 1.5));
+    }
+  }, [jumpTarget, audio, duration, seekTo, setViewport]);
 
   const onFile = async (f: File) => {
     resetForNewFile();
@@ -329,9 +352,10 @@ export default function ListenDetect({ research, modelPreset }: Props) {
     const id = audioIdRef.current;
     resetForNewFile();
     setAudio(null);
+    onAudioChange?.(null);
     if (id) void deleteAudio(id);
     if (fileRef.current) fileRef.current.value = "";
-  }, [resetForNewFile]);
+  }, [resetForNewFile, onAudioChange]);
 
   // keyboard shortcuts
   useEffect(() => {

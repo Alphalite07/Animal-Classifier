@@ -11,12 +11,12 @@ export default function SystemDrawer() {
   }, []);
 
   const runtime = sys?.runtime ?? "onnx-cpu / sklearn";
-  const refCount = sys?.references_count ?? 53;
+  const refCount = sys?.references_count ?? 61;
 
   return (
     <div className="border-b border-hairline bg-surface">
       <div className="mx-auto flex max-w-workbench items-center justify-between px-8 pt-4">
-        <span className="mono text-[11px] text-secondary">DELPHINUS v1.2.0</span>
+        <span className="mono text-[11px] text-secondary">DELPHINUS v2.0.0</span>
         <span className="mono text-[11px] text-secondary">
           Active runtime: <span className="text-ink">{runtime}</span> · {basins.length || 7} ocean basins
         </span>

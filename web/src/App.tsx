@@ -2,15 +2,16 @@ import { useState } from "react";
 import ListenDetect from "./views/ListenDetect";
 import TrainModel from "./views/TrainModel";
 import Benchmarks from "./views/Benchmarks";
+import PodIntelligence from "./components/PodIntelligence";
 import SystemDrawer from "./components/SystemDrawer";
-import { IS_STATIC_DEMO } from "./api";
+import { IS_STATIC_DEMO, type AudioMeta } from "./api";
 
-type Tab = "listen" | "train" | "benchmarks";
+type Tab = "listen" | "pod" | "train" | "benchmarks";
 type Mode = "simple" | "research";
 
 const CLI_SNIPPETS: [string, string][] = [
-  ["Local Workbench", "python run.py --open"],
-  ["Docker (Public Demo)", "docker run -e DELPHINUS_PUBLIC_DEMO=1 -p 8000:8000 delphinus:1.2.0"],
+  ["Local Workbench (v2.0.0)", "python run.py --open"],
+  ["Docker (Public Demo)", "docker run -e DELPHINUS_PUBLIC_DEMO=1 -p 8000:8000 delphinus:2.0.0"],
   ["ONNX Batch Scan", "python scripts/batch_scan.py audio_dir/ --runtime onnx --basin north_atlantic --out scans.jsonl"],
   ["Bulk Segment Slicer", "python scripts/extract_segments.py --detections scans.jsonl --audio-dir audio_dir/ --out clips/"],
 ];
@@ -21,11 +22,14 @@ export default function App() {
   const [modelPreset, setModelPreset] = useState("starter");
   const [sysOpen, setSysOpen] = useState(false);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const [activeAudio, setActiveAudio] = useState<AudioMeta | null>(null);
+  const [jumpTarget, setJumpTarget] = useState<{ start: number; end: number; nonce: number } | null>(null);
   const research = mode === "research";
 
   const tabs: [Tab, string, string][] = [
-    ["listen", research ? "Listen" : "Listen & Detect", research ? "Analyze" : "Listen & Detect"],
-    ["train", research ? "Train" : "Train Model", research ? "Train" : "Train Model"],
+    ["listen", research ? "Analyze" : "Listen & Detect", "Analyze"],
+    ["pod", "Pod Intelligence", "Pod Intelligence"],
+    ["train", research ? "Train" : "Train Model", "Train"],
     ["benchmarks", "Benchmarks", "Benchmarks"],
   ];
 
@@ -45,7 +49,7 @@ export default function App() {
             <svg width="18" height="18" viewBox="0 0 32 32" aria-hidden="true" className="shrink-0"><rect x="0.5" y="0.5" width="31" height="31" rx="7" fill="#09090B" stroke="#27272A"/><path d="M6 20C10 20 12 11 16.5 10.5C20 10.1 22 12.5 26 12" stroke="#F4F4F5" strokeWidth="2" strokeLinecap="round" fill="none"/><path d="M6 24C10 24 12.5 16.5 16.5 15.8C19.5 15.3 22 17 26 16.5" stroke="#F4F4F5" strokeOpacity="0.45" strokeWidth="1.4" strokeLinecap="round" fill="none"/></svg>
             <span className="font-mono text-[12px] tracking-[0.22em] sm:text-[13px] sm:tracking-[0.32em]">DELPHINUS</span>
           </span>
-          <span className="note mono hidden lg:inline">v1.2.0</span>
+          <span className="note mono hidden lg:inline">v2.0.0</span>
           <div className="flex items-center gap-1.5 sm:order-3 sm:gap-2">
             <span className="pill hidden md:inline-flex" title="Benchmark dataset">OpenWhistle · 96 kHz native</span>
             <button className="ghost-btn hidden !py-1 sm:inline-flex" onClick={() => setSysOpen(!sysOpen)}>System</button>
@@ -79,23 +83,23 @@ export default function App() {
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="max-w-2xl">
                 <p className="mono text-[11px] uppercase tracking-[0.18em] text-secondary">
-                  Open-Source Marine Bioacoustics · BirdNET-Parity PAM Workbench
+                  DELPHINUS v2.0.0 · Open Cetacean Communication &amp; Pod Intelligence
                 </p>
                 <h1 className="mt-1.5 text-[22px] font-light tracking-tight text-ink sm:text-[26px]">
-                  Leakage-proof cetacean vocalization analysis, ONNX edge runtime &amp; Perch 2.0 transfer learning
+                  Signature whistle discovery, turn-taking statistics, bioacoustic syntax &amp; Perch 2.0 transfer learning
                 </h1>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <a className="primary-btn" href="#workbench" onClick={() => setTab("listen")}>Try Interactive Demo ↓</a>
+                <a className="primary-btn" href="#workbench" onClick={() => setTab("pod")}>Try Pod Demo ↓</a>
                 <button className="ghost-btn" onClick={() => setTab("benchmarks")}>Benchmarks &amp; Citations</button>
                 <a className="ghost-btn" href="https://github.com/Alphalite07/Animal-Classifier" target="_blank" rel="noreferrer">GitHub ↗</a>
               </div>
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-2">
+              <span className="pill">SIGID Voices &amp; Turn-Taking</span>
               <span className="pill">Perch 2.0 ONNX 0.865 Bal. Acc.</span>
               <span className="pill">ONNX 1.56× CPU</span>
-              <span className="pill">500 MB+ Streaming</span>
-              <span className="pill">53 Verified Citations</span>
+              <span className="pill">61 Verified Citations</span>
               <span className="pill">MIT</span>
             </div>
             <p className="note mt-3">
@@ -106,7 +110,26 @@ export default function App() {
       )}
 
       <main id="workbench" className="mx-auto max-w-workbench px-4 pb-16 pt-6 sm:px-8">
-        {tab === "listen" && <ListenDetect research={research} modelPreset={modelPreset} />}
+        <div className={tab === "listen" ? "" : "hidden"}>
+          <ListenDetect
+            research={research}
+            modelPreset={modelPreset}
+            externalAudio={activeAudio}
+            onAudioChange={setActiveAudio}
+            jumpTarget={jumpTarget}
+          />
+        </div>
+        {tab === "pod" && (
+          <PodIntelligence
+            audio={activeAudio}
+            research={research}
+            onAdoptAudio={(m) => setActiveAudio(m)}
+            onJumpToSpectrogram={(start, end) => {
+              setJumpTarget((prev) => ({ start, end, nonce: (prev?.nonce ?? 0) + 1 }));
+              setTab("listen");
+            }}
+          />
+        )}
         {tab === "train" && (
           <TrainModel onActivate={() => { setModelPreset("starter"); setTab("listen"); }} />
         )}
@@ -134,7 +157,7 @@ export default function App() {
         <footer className="hairline mt-16 pt-4">
           <p className="note">
             {research
-              ? "Real OpenWhistle metrics are session-grouped CV — see research/. Simulated presets are labelled as such."
+              ? "Real OpenWhistle metrics are session-grouped CV — see research/. Social/behavioral cues are literature-grounded acoustic correlates, not literal translation."
               : "Tip: dolphin whistles sit above human hearing — press “Slow Down to Hear Dolphins” to hear them."}
           </p>
         </footer>
