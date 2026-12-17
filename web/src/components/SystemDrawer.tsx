@@ -11,7 +11,7 @@ export default function SystemDrawer() {
   }, []);
 
   const runtime = sys?.runtime ?? "onnx-cpu / sklearn";
-  const refCount = sys?.references_count ?? 61;
+  const refCount = sys?.references_count ?? 68;
 
   return (
     <div className="border-b border-hairline bg-surface">

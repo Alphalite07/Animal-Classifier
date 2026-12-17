@@ -3,10 +3,11 @@ import ListenDetect from "./views/ListenDetect";
 import TrainModel from "./views/TrainModel";
 import Benchmarks from "./views/Benchmarks";
 import PodIntelligence from "./components/PodIntelligence";
+import DesignRationale from "./components/DesignRationale";
 import SystemDrawer from "./components/SystemDrawer";
 import { IS_STATIC_DEMO, type AudioMeta } from "./api";
 
-type Tab = "listen" | "pod" | "train" | "benchmarks";
+type Tab = "listen" | "pod" | "train" | "benchmarks" | "architecture";
 type Mode = "simple" | "research";
 
 const CLI_SNIPPETS: [string, string][] = [
@@ -31,6 +32,7 @@ export default function App() {
     ["pod", "Pod Intelligence", "Pod Intelligence"],
     ["train", research ? "Train" : "Train Model", "Train"],
     ["benchmarks", "Benchmarks", "Benchmarks"],
+    ["architecture", "Architecture", "Architecture"],
   ];
 
   const copyCli = (idx: number, cmd: string) => {
@@ -91,6 +93,7 @@ export default function App() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <a className="primary-btn" href="#workbench" onClick={() => setTab("pod")}>Try Pod Demo ↓</a>
+                <button className="ghost-btn" onClick={() => setTab("architecture")}>Why This Architecture</button>
                 <button className="ghost-btn" onClick={() => setTab("benchmarks")}>Benchmarks &amp; Citations</button>
                 <a className="ghost-btn" href="https://github.com/Alphalite07/Animal-Classifier" target="_blank" rel="noreferrer">GitHub ↗</a>
               </div>
@@ -99,7 +102,7 @@ export default function App() {
               <span className="pill">SIGID Voices &amp; Turn-Taking</span>
               <span className="pill">Perch 2.0 ONNX 0.865 Bal. Acc.</span>
               <span className="pill">ONNX 1.56× CPU</span>
-              <span className="pill">61 Verified Citations</span>
+              <span className="pill">68 Verified Citations</span>
               <span className="pill">MIT</span>
             </div>
             <p className="note mt-3">
@@ -134,6 +137,7 @@ export default function App() {
           <TrainModel onActivate={() => { setModelPreset("starter"); setTab("listen"); }} />
         )}
         {tab === "benchmarks" && <Benchmarks />}
+        {tab === "architecture" && <DesignRationale />}
 
         {IS_STATIC_DEMO && (
           <section className="mt-12 border-t border-hairline pt-6" aria-label="Quickstart and CLI">

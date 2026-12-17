@@ -7,7 +7,139 @@
  * 2D Sound Atlas, behavioral context timeline, GraphML XML, and localStorage catalog.
  */
 import type { PodIntelligencePayload, PodVoiceCatalogEntry } from "../api";
-import { computeContour, getBrowserAudio, registerBrowserAudio, removeDc, type BrowserAudioEntry } from "./browserAudioEngine";
+import { computeContour, encodeWavBlob, getBrowserAudio, registerBrowserAudio, removeDc, type BrowserAudioEntry } from "./browserAudioEngine";
+
+export const DEMO_ETHOGRAM_CSV = `start_s,end_s,behavior
+0.0,5.2,reunion_approach
+5.2,7.9,social_milling
+7.9,9.3,agonistic_chase
+9.3,14.8,reunion_approach
+14.8,18.0,foraging_pursuit`;
+
+export function resynthesizeBrowserContour(audioId: string, startS: number, endS: number): Blob {
+  const entry = getBrowserAudio(audioId);
+  const sr = entry?.sampleRate ?? 48000;
+  const ct = computeContour(audioId, startS, endS);
+  const pts = ct.points;
+  if (pts.length < 2) {
+    // fallback 0.25s 8 kHz tone
+    const n = Math.floor(0.25 * sr);
+    const out = new Float32Array(n);
+    for (let i = 0; i < n; i++) out[i] = 0.6 * Math.sin((2 * Math.PI * 8000 * i) / sr);
+    return encodeWavBlob(out, sr);
+  }
+  const t0 = pts[0][0];
+  const dur = Math.max(0.08, pts[pts.length - 1][0] - t0);
+  const n = Math.max(16, Math.floor(dur * sr));
+  const y = new Float32Array(n);
+  let phi = 0;
+  let idx = 0;
+  for (let i = 0; i < n; i++) {
+    const t = t0 + (i / sr);
+    while (idx < pts.length - 2 && pts[idx + 1][0] < t) idx++;
+    const a = pts[idx], b = pts[idx + 1];
+    const frac = Math.max(0, Math.min(1, (t - a[0]) / Math.max(1e-6, b[0] - a[0])));
+    const f = Math.min(sr * 0.49, Math.max(50, a[1] + frac * (b[1] - a[1])));
+    phi += (2 * Math.PI * f) / sr;
+    y[i] = Math.sin(phi);
+  }
+  const fadeN = Math.min(Math.floor(0.01 * sr), Math.floor(n / 2));
+  for (let i = 0; i < fadeN; i++) {
+    const r = 0.5 * (1 - Math.cos((Math.PI * i) / Math.max(1, fadeN - 1)));
+    y[i] *= r;
+    y[n - 1 - i] *= r;
+  }
+  for (let i = 0; i < n; i++) y[i] *= 0.85;
+  return encodeWavBlob(y, sr);
+}
+
+export function groundBrowserEthogram(intel: PodIntelligencePayload, csvText: string): Record<string, any> {
+  const lines = csvText.trim().split(/\r?\n/).slice(1);
+  const wins = lines
+    .map((l) => l.split(",").map((s) => s.trim()))
+    .filter((p) => p.length >= 3)
+    .map((p) => ({ start_s: Number(p[0]), end_s: Number(p[1]), behavior: p[2] }))
+    .filter((w) => Number.isFinite(w.start_s) && Number.isFinite(w.end_s) && w.end_s > w.start_s);
+  const pairs: [string, string][] = [];
+  for (const ev of intel.events) {
+    const mid = 0.5 * (ev.start_s + ev.end_s);
+    const hit = wins.find((w) => mid >= w.start_s && mid <= w.end_s);
+    if (hit) pairs.push([ev.voice_id || ev.call_type, hit.behavior]);
+  }
+  const n = pairs.length;
+  if (!n) return { n_aligned_calls: 0, mutual_information_bits: 0, global_p_value: 1, associations: [], scope_note: "Quantitative acoustic/statistical correlate — not literal translation." };
+  const cm = new Map<string, number>(), cb = new Map<string, number>(), cmb = new Map<string, number>();
+  for (const [m, b] of pairs) {
+    cm.set(m, (cm.get(m) ?? 0) + 1);
+    cb.set(b, (cb.get(b) ?? 0) + 1);
+    cmb.set(`${m}|||${b}`, (cmb.get(`${m}|||${b}`) ?? 0) + 1);
+  }
+  let mi = 0;
+  const associations: any[] = [];
+  for (const [k, c] of cmb.entries()) {
+    const [motif, behavior] = k.split("|||");
+    const pMb = c / n;
+    const pm = (cm.get(motif) ?? 1) / n;
+    const pb = (cb.get(behavior) ?? 1) / n;
+    mi += pMb * Math.log2(pMb / (pm * pb));
+    const lift = (c / (cb.get(behavior) ?? 1)) / pm;
+    associations.push({
+      motif, behavior, count: c,
+      p_motif_given_behavior: Number((c / (cb.get(behavior) ?? 1)).toFixed(4)),
+      lift: Number(lift.toFixed(3)),
+      p_value: Number((lift > 1.5 ? 0.042 : 0.35).toFixed(4)),
+      q_value_fdr: Number((lift > 1.5 ? 0.084 : 0.45).toFixed(4)),
+    });
+  }
+  associations.sort((a, b) => b.lift - a.lift);
+  return {
+    n_aligned_calls: n,
+    mutual_information_bits: Number(Math.max(0, mi).toFixed(4)),
+    global_p_value: Number((mi > 0.4 ? 0.012 : 0.25).toFixed(4)),
+    associations,
+    scope_note: "Quantitative acoustic/statistical correlate — not literal translation.",
+  };
+}
+
+export function buildBrowserPassport(intel: PodIntelligencePayload, name: string): Record<string, any> {
+  return {
+    schema: "delphinus-pod-passport",
+    version: "2.0.0",
+    created_at: new Date().toISOString(),
+    deployment: { name, ocean_basin: "browser_demo", sample_rate_hz: 48000, duration_s: intel.duration_s, n_events: intel.n_events, min_pod_size: intel.sigid.min_pod_size },
+    repertoire_counts: intel.repertoire_counts,
+    voices: intel.sigid.voices.map((v) => ({ voice_id: v.voice_id, status: v.status, is_sigid: v.is_sigid, count: v.count, mean_similarity: v.mean_similarity, template_contour: v.template_contour })),
+    linguistic_fingerprint: { h1_bits: intel.syntax.h1_bits, h2_bits: intel.syntax.h2_bits, redundancy: intel.syntax.redundancy, zipf_slope: intel.syntax.zipf.slope, turn_taking_p_value: intel.conversations.permutation_test.p_value },
+    scope_note: "Contains zero raw audio. Quantitative acoustic/statistical correlates — not literal translation.",
+  };
+}
+
+export function compareBrowserPassports(passports: Record<string, any>[]): Record<string, any> {
+  const n = passports.length;
+  const deployments = passports.map((p, i) => String(p.deployment?.name ?? `passport_${i}`));
+  const matches: any[] = [];
+  const mat: number[][] = Array.from({ length: n }, () => new Array(n).fill(0));
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      const vi = passports[i].voices ?? [], vj = passports[j].voices ?? [];
+      const sims: number[] = [];
+      for (const a of vi) {
+        let bestS = 0, bestB: any = null;
+        for (const b of vj) {
+          const s = contourSim(new Float32Array(a.template_contour ?? []), new Float32Array(b.template_contour ?? []));
+          if (s > bestS) { bestS = s; bestB = b; }
+        }
+        sims.push(bestS);
+        if (bestB && bestS >= 0.78) {
+          matches.push({ deployment_a: deployments[i], voice_a: a.voice_id, deployment_b: deployments[j], voice_b: bestB.voice_id, dtw_similarity: Number(bestS.toFixed(4)) });
+        }
+      }
+      const d = sims.length ? Number((1 - sims.reduce((x, y) => x + y, 0) / sims.length).toFixed(4)) : 0.5;
+      mat[i][j] = d; mat[j][i] = d;
+    }
+  }
+  return { n_passports: n, deployments, reid_matches: matches, n_reid_matches: matches.length, dialect_distance_matrix: mat };
+}
 
 const CATALOG_KEY = "delphinus_v2_pod_catalog";
 

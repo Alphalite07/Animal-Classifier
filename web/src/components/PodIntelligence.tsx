@@ -1,14 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  DEMO_ETHOGRAM_CSV,
   IS_STATIC_DEMO,
   buildClipBlob,
   clipUrl,
+  comparePodPassports,
+  fetchOceanStations,
   fetchPodCatalog,
   fetchPodIntelligence,
+  fetchPodPassport,
   fetchSample,
   fmtClock,
   graphmlUrl,
   ravenV2Url,
+  resynthesizeBrowserContour,
+  resynthesizeUrl,
+  runEthogramGrounding,
   savePodVoice,
   type AudioMeta,
   type PodIntelligencePayload,
@@ -58,6 +65,53 @@ export default function PodIntelligence({ audio, research, onAdoptAudio, onJumpT
   const [catalog, setCatalog] = useState<PodVoiceCatalogEntry[]>([]);
   const [renameMap, setRenameMap] = useState<Record<string, string>>({});
   const [saveMsg, setSaveMsg] = useState("");
+  const [ethoCsv, setEthoCsv] = useState(DEMO_ETHOGRAM_CSV);
+  const [ethoRes, setEthoRes] = useState<Record<string, any> | null>(null);
+  const [passportCmp, setPassportCmp] = useState<Record<string, any> | null>(null);
+  const [oceanStations, setOceanStations] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (research && oceanStations.length === 0) {
+      fetchOceanStations().then(setOceanStations).catch(() => setOceanStations([]));
+    }
+  }, [research, oceanStations.length]);
+
+  const playResynth = (startS: number, endS: number) => {
+    if (!audio) return;
+    try { audioElRef.current?.pause(); } catch { /* ignore */ }
+    const url = IS_STATIC_DEMO
+      ? URL.createObjectURL(resynthesizeBrowserContour(audio.id, startS, endS))
+      : resynthesizeUrl(audio.id, startS, endS);
+    const el = new Audio(url);
+    audioElRef.current = el;
+    void el.play().catch(() => {});
+  };
+
+  const handleRunEthogram = async (useDemo: boolean) => {
+    if (!audio) return;
+    try {
+      const r = await runEthogramGrounding(audio.id, useDemo ? { preset: "demo" } : { csv: ethoCsv }, intel);
+      setEthoRes(r);
+    } catch (e) { setError(String(e)); }
+  };
+
+  const handleExportPassport = async () => {
+    if (!audio) return;
+    try {
+      const p = await fetchPodPassport(audio.id, intel, audio.display_name ?? audio.name);
+      downloadBlob("delphinus_pod.passport.json", JSON.stringify(p, null, 2), "application/json");
+    } catch (e) { setError(String(e)); }
+  };
+
+  const handleDemoPassportCompare = async () => {
+    if (!audio) return;
+    try {
+      const p1 = await fetchPodPassport(audio.id, intel, audio.display_name ?? audio.name);
+      const p2 = { ...p1, deployment: { ...(p1.deployment ?? {}), name: `${p1.deployment?.name ?? "rec"} · Return Sighting` } };
+      const cmp = await comparePodPassports([p1, p2]);
+      setPassportCmp(cmp);
+    } catch (e) { setError(String(e)); }
+  };
 
   const atlasCanvasRef = useRef<HTMLCanvasElement>(null);
   const graphCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -388,12 +442,23 @@ export default function PodIntelligence({ audio, research, onAdoptAudio, onJumpT
                         <span className="text-[12px] font-medium text-ink">{row.voice_id}</span>
                         <span className="text-[11px] text-secondary">· {row.plain_name}</span>
                       </button>
-                      <button
-                        className="pill !py-0.5 !text-[10px]"
-                        onClick={() => onJumpToSpectrogram(row.start_s, row.end_s)}
-                      >
-                        Spectrogram
-                      </button>
+                      <div className="flex items-center gap-1">
+                        {row.call_type === "tonal_whistle" && (
+                          <button
+                            className="pill !py-0.5 !text-[10px]"
+                            title="Pure-contour FM resynthesis (verification only — never broadcast to wild cetaceans)"
+                            onClick={() => playResynth(row.start_s, row.end_s)}
+                          >
+                            FM A/B
+                          </button>
+                        )}
+                        <button
+                          className="pill !py-0.5 !text-[10px]"
+                          onClick={() => onJumpToSpectrogram(row.start_s, row.end_s)}
+                        >
+                          Spectrogram
+                        </button>
+                      </div>
                     </div>
                     <p className="mono mt-0.5 text-[11px] text-secondary">{row.evidence}</p>
                     {research && <p className="mt-0.5 text-[11px] text-muted">{row.literature_cue} ({row.citation})</p>}
@@ -424,6 +489,9 @@ export default function PodIntelligence({ audio, research, onAdoptAudio, onJumpT
                     <a className="ghost-btn" href={ravenV2Url(audio.id)} download="raven_v2_pod_table.txt">Export Enriched Raven Pro (.txt)</a>
                   </>
                 )}
+                <button className="ghost-btn" onClick={() => void handleExportPassport()}>
+                  Export Pod Passport (.passport.json)
+                </button>
                 <button className="ghost-btn" onClick={() => downloadBlob("pod_intelligence.json", JSON.stringify(intel, null, 2), "application/json")}>
                   Export Pod JSON
                 </button>
@@ -574,6 +642,95 @@ export default function PodIntelligence({ audio, research, onAdoptAudio, onJumpT
                       </li>
                     ))}
                   </ul>
+                </div>
+              </div>
+
+              {/* Language Laws (Zipf Brevity, Menzerath-Altmann, Sainburg MI Decay) */}
+              <div className="grid gap-6 border-t border-hairline pt-6 lg:grid-cols-3">
+                <div className="rounded border border-hairline bg-surface/40 p-3">
+                  <div className="label-caps">Zipf&apos;s Law of Brevity</div>
+                  <div className="mono mt-1.5 text-[15px] text-ink">
+                    ρ = {intel.syntax.zipf_brevity?.spearman_rho?.toFixed(3) ?? "—"} · p = {intel.syntax.zipf_brevity?.p_value?.toFixed(3) ?? "—"}
+                  </div>
+                  <p className="note mt-1">{intel.syntax.zipf_brevity?.note ?? "Tests whether higher-frequency vocal types have shorter mean duration."}</p>
+                </div>
+                <div className="rounded border border-hairline bg-surface/40 p-3">
+                  <div className="label-caps">Menzerath–Altmann Law</div>
+                  <div className="mono mt-1.5 text-[15px] text-ink">
+                    slope = {intel.syntax.menzerath_altmann?.power_slope?.toFixed(3) ?? "—"} · bouts = {intel.syntax.menzerath_altmann?.n_bouts ?? "—"}
+                  </div>
+                  <p className="note mt-1">{intel.syntax.menzerath_altmann?.note ?? "Bout length (tokens) vs. mean constituent call duration."}</p>
+                </div>
+                <div className="rounded border border-hairline bg-surface/40 p-3">
+                  <div className="label-caps">Sainburg I(lag) MI Decay</div>
+                  <div className="mono mt-1.5 text-[13px] text-amber">
+                    Preferred: {intel.syntax.mi_decay?.fits?.preferred_model ?? "exploratory"} · Exp AIC {intel.syntax.mi_decay?.fits?.exponential?.aic ?? "—"} vs Pow {intel.syntax.mi_decay?.fits?.power_law?.aic ?? "—"}
+                  </div>
+                  <p className="note mt-1">{intel.syntax.mi_decay?.sample_size_warning ?? "Bias-corrected MI decay comparing Markov exponential vs. power-law structure."}</p>
+                </div>
+              </div>
+
+              {/* Ethogram Semantic Grounding + Pod Passport Comparator + Open-Ocean Stations */}
+              <div className="grid gap-6 border-t border-hairline pt-6 lg:grid-cols-2">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="label-caps">Ethogram Semantic Grounding (MI &amp; Lift)</div>
+                    <div className="flex gap-1.5">
+                      <button className="pill" onClick={() => void handleRunEthogram(true)}>Run Demo Ethogram</button>
+                      <button className="pill" onClick={() => void handleRunEthogram(false)}>Run Custom CSV</button>
+                    </div>
+                  </div>
+                  <textarea
+                    rows={4}
+                    value={ethoCsv}
+                    onChange={(e) => setEthoCsv(e.target.value)}
+                    aria-label="Ethogram CSV"
+                    className="mono mt-2 w-full rounded border border-hairline bg-carbon p-2 text-[11px] text-secondary"
+                  />
+                  {ethoRes && (
+                    <div className="mt-2 rounded border border-hairline bg-surface/40 p-2.5 text-[11px]">
+                      <div className="mono text-ink">
+                        Aligned: {ethoRes.n_aligned_calls} calls · I(Motif; Behavior) = {ethoRes.mutual_information_bits} bits · global p = {ethoRes.global_p_value}
+                      </div>
+                      <ul className="mt-1.5 divide-y divide-hairline">
+                        {(ethoRes.associations ?? []).slice(0, 5).map((a: any, i: number) => (
+                          <li key={i} className="flex justify-between py-1 mono text-secondary">
+                            <span>{a.motif} ↔ {a.behavior} (n={a.count})</span>
+                            <span>lift {a.lift}× · p={a.p_value} · q={a.q_value_fdr}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-4">
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <div className="label-caps">Decentralized Pod Passports (&lt;25 KB, Zero Audio)</div>
+                      <button className="pill" onClick={() => void handleDemoPassportCompare()}>Compare Passports</button>
+                    </div>
+                    {passportCmp && (
+                      <div className="mt-2 rounded border border-hairline bg-surface/40 p-2.5 text-[11px] mono text-secondary">
+                        <div>Re-ID Matches: <span className="text-amber">{passportCmp.n_reid_matches}</span> · Dialect Distance: {JSON.stringify(passportCmp.dialect_distance_matrix)}</div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <div className="label-caps">Public Open-Ocean AWS S3 Hydrophone Stations</div>
+                    <ul className="mt-1.5 divide-y divide-hairline rounded border border-hairline bg-surface/40 px-3">
+                      {oceanStations.map((st) => (
+                        <li key={st.id} className="flex items-center justify-between gap-2 py-2 text-[11px]">
+                          <div>
+                            <div className="font-medium text-ink">{st.name}</div>
+                            <div className="mono text-secondary">{st.region} · {(st.sample_rate_hz / 1000).toFixed(0)} kHz</div>
+                          </div>
+                          <a className="pill !py-0.5 !text-[10px]" href={st.docs_url} target="_blank" rel="noreferrer">Open Data ↗</a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 </div>
               </div>
             </div>

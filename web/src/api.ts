@@ -17,11 +17,18 @@ import {
 } from "./demo/browserAudioEngine";
 
 import {
+  DEMO_ETHOGRAM_CSV,
+  buildBrowserPassport,
+  compareBrowserPassports,
   computeBrowserPodIntelligence,
+  groundBrowserEthogram,
   listBrowserCatalog,
+  resynthesizeBrowserContour,
   saveBrowserCatalogVoice,
   synthesizePodDialogue,
 } from "./demo/browserPodIntelligence";
+
+export { DEMO_ETHOGRAM_CSV, resynthesizeBrowserContour };
 
 export const IS_STATIC_DEMO = import.meta.env.VITE_DEMO_MODE === "static";
 export { buildAudacityText, buildClipBlob, buildRavenText };
@@ -79,6 +86,13 @@ export interface PodIntelligencePayload {
     markov: { labels: string[]; matrix: number[][] };
     motifs: any[];
     zipf: { ranks: number[]; counts: number[]; labels: string[]; slope: number };
+    zipf_brevity?: { n_types: number; spearman_rho: number | null; p_value: number | null; supports_brevity: boolean; note: string };
+    menzerath_altmann?: { n_bouts: number; spearman_rho: number | null; p_value: number | null; power_slope: number | null; note: string };
+    mi_decay?: {
+      lags: number[]; mi_corrected_bits: number[];
+      fits: { exponential: { r2: number; aic: number | null; pred: number[] }; power_law: { r2: number; aic: number | null; pred: number[] }; preferred_model: string };
+      sample_size_warning: string | null;
+    };
     citation: string;
   };
   atlas: {
@@ -125,6 +139,50 @@ export function graphmlUrl(id: string): string {
 }
 export function ravenV2Url(id: string): string {
   return `/api/audio/${id}/raven-v2`;
+}
+export function resynthesizeUrl(id: string, start: number, end: number): string {
+  return `/api/audio/${id}/resynthesize?start=${start}&end=${end}`;
+}
+export async function runEthogramGrounding(
+  id: string,
+  body: { csv?: string; preset?: string },
+  intel?: PodIntelligencePayload | null,
+): Promise<Record<string, any>> {
+  if (IS_STATIC_DEMO && intel) {
+    return groundBrowserEthogram(intel, body.preset === "demo" ? DEMO_ETHOGRAM_CSV : (body.csv ?? ""));
+  }
+  const r = await fetch(`/api/audio/${id}/ethogram`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Ethogram failed (${r.status})`);
+  return r.json();
+}
+export async function fetchPodPassport(id: string, intel?: PodIntelligencePayload | null, name = "recording"): Promise<Record<string, any>> {
+  if (IS_STATIC_DEMO && intel) return buildBrowserPassport(intel, name);
+  const r = await fetch(`/api/audio/${id}/passport`);
+  if (!r.ok) throw new Error(`Passport failed (${r.status})`);
+  return r.json();
+}
+export async function comparePodPassports(passports: Record<string, any>[]): Promise<Record<string, any>> {
+  if (IS_STATIC_DEMO) return compareBrowserPassports(passports);
+  const r = await fetch("/api/passports/compare", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passports }),
+  });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Compare failed (${r.status})`);
+  return r.json();
+}
+export async function fetchOceanStations(): Promise<any[]> {
+  if (IS_STATIC_DEMO) {
+    return [
+      { id: "orcasound", name: "Orcasound — Salish Sea Hydrophone Network", region: "North Pacific (Salish Sea)", sample_rate_hz: 48000, docs_url: "https://registry.opendata.aws/orcasound/" },
+      { id: "mbari_mars", name: "MBARI MARS — Monterey Bay 891 m Seafloor", region: "Eastern North Pacific", sample_rate_hz: 256000, docs_url: "https://registry.opendata.aws/pacific-sound/" },
+      { id: "noaa_ncei", name: "NOAA NCEI Passive Acoustic Data Archive", region: "Multi-Basin", sample_rate_hz: 96000, docs_url: "https://registry.opendata.aws/noaa-passive-bioacoustic/" },
+    ];
+  }
+  const r = await fetch("/api/ocean/stations");
+  if (!r.ok) return [];
+  const d = await r.json();
+  return d.stations ?? [];
 }
 
 export interface AudioMeta {
@@ -317,7 +375,7 @@ export async function fetchBasins(): Promise<BasinSummary[]> {
 }
 export async function fetchSystemHealth(): Promise<Record<string, any> | null> {
   if (IS_STATIC_DEMO) {
-    const refs = await fetchReferences().catch(() => ({ count: 61 }));
+    const refs = await fetchReferences().catch(() => ({ count: 68 }));
     return { status: "ok", version: "2.0.0", runtime: "browser-demo (Web Audio)", references_count: refs.count };
   }
   const r = await fetch("/api/health");
