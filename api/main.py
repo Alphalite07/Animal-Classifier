@@ -13,7 +13,7 @@ Design rule: a 2 GB recording must never be fully in RAM.
   0.25x time-expansion, optional bandpass) so playback never traps the user
   in a 4-second clip and never downloads the whole file.
 
-Run:  uvicorn api.main:app --port 8000     (or: python run.py — v1.2.0)
+Run:  uvicorn api.main:app --port 8000     (or: python run.py — v2.0.0)
 The compiled React bundle (web/dist) is mounted at "/" when present, so a
 single process serves API + UI with no CORS. Legacy /search + /health stay.
 """
@@ -37,7 +37,7 @@ from models.beginner_model import SimpleDolphinClassifier, PRESETS
 from preprocessing.audio import preprocess
 from search_engine.index import AcousticIndex
 
-VERSION = "1.2.0"
+VERSION = "2.0.0"
 PUBLIC_DEMO = os.environ.get("DELPHINUS_PUBLIC_DEMO", "").lower() in ("1", "true", "yes")
 OPEN_LOCAL_ALLOWED = not PUBLIC_DEMO and os.environ.get("DELPHINUS_ALLOW_OPEN_LOCAL", "1") not in ("0", "false", "no")
 WEIGHTS_PROVENANCE = "checkpoints/small_cnn.pt (SmallCNN+time-roll, OpenWhistle grouped CV 0.650) — see reports/real_cnn_ablation.json"
@@ -859,6 +859,14 @@ def classify_window(audio_id: str, start: float = 0.0, end: float = 2.0,
 def sample(kind: str):
     """One-click presets: generate a short simulated clip, write it to the
     upload store, register it (so scan/spectrogram/clip all work on it)."""
+    if kind == "pod_dialogue":
+        from social.pipeline import make_pod_dialogue_wav
+        wave = make_pod_dialogue_wav(sr=48000)
+        path = os.path.join(UPLOAD_DIR, f"sample_pod_dialogue_{uuid.uuid4().hex[:8]}.wav")
+        sf.write(path, wave, 48000)
+        rec = _register(path)
+        rec["display_name"] = "Simulated preset · Multi-Voice Pod Dialogue (18 s, 48 kHz)"
+        return rec
     from datasets.synthetic import make_clip
     mapping = {"whistle": "whistle", "click": "click", "ambient": "ambient_noise",
                "ambient_noise": "ambient_noise", "burst_pulse": "burst_pulse"}
@@ -1259,6 +1267,106 @@ def segments_zip_export(
             "X-Segments-Count": str(len(manifest_rows)),
         },
     )
+
+
+# ----------------------------------------- v2.0.0 Pod Intelligence & Voice Catalog
+_POD_CATALOG = None
+
+
+def _get_pod_catalog():
+    global _POD_CATALOG
+    if _POD_CATALOG is None:
+        from social.catalog import PodCatalog
+        _POD_CATALOG = PodCatalog()
+    return _POD_CATALOG
+
+
+def _compute_pod_intel(audio_id: str, refresh: bool = False) -> dict:
+    rec = _entry(audio_id)
+    if not refresh and rec.get("pod_intel") is not None:
+        return rec["pod_intel"]
+    from social.pipeline import analyze_pod_intelligence
+    # Bound direct analysis to <= 120 s so multi-hour files remain responsive
+    span_end = min(rec["duration_s"] or 0.0, 120.0)
+    y = _read_window(rec, 0.0, span_end)
+    intel = analyze_pod_intelligence(y, rec["sample_rate"], duration_s=span_end, catalog=_get_pod_catalog())
+    intel["audio_id"] = audio_id
+    intel["analyzed_span_s"] = [0.0, round(span_end, 3)]
+    rec["pod_intel"] = intel
+    return intel
+
+
+@app.get("/api/audio/{audio_id}/pod-intelligence")
+def pod_intelligence(audio_id: str, refresh: bool = False):
+    """DELPHINUS v2.0.0 Pod Intelligence: 5-class repertoire, SIGID voices,
+    turn-taking permutation test, Markov/entropy/Zipf syntax, novelty, 2D Sound Atlas."""
+    return _compute_pod_intel(audio_id, refresh=refresh)
+
+
+@app.get("/api/audio/{audio_id}/social.graphml")
+def social_graphml(audio_id: str):
+    """Export directed Pod Social Interaction Graph as GraphML XML (Gephi/Cytoscape/NetworkX)."""
+    from social.conversations import to_graphml
+    intel = _compute_pod_intel(audio_id)
+    xml_str = to_graphml(intel["conversations"]["graph"])
+    return PlainTextResponse(
+        xml_str,
+        media_type="application/graphml+xml; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="delphinus_pod_social.graphml"'},
+    )
+
+
+@app.get("/api/audio/{audio_id}/raven-v2")
+def raven_v2_export(audio_id: str):
+    """v2.0 enriched Raven Pro selection table adding Voice_ID and Call_Type columns."""
+    intel = _compute_pod_intel(audio_id)
+    header = "Selection\tView\tChannel\tBegin Time (s)\tEnd Time (s)\tLow Freq (Hz)\tHigh Freq (Hz)\tLabel\tConfidence\tVoice_ID\tCall_Type"
+    lines = [header]
+    for i, ev in enumerate(intel.get("events", []), 1):
+        lines.append(
+            f"{i}\tSpectrogram 1\t1\t{float(ev['start_s']):.3f}\t{float(ev['end_s']):.3f}\t"
+            f"{float(ev.get('f_min_hz', 0.0)):.1f}\t{float(ev.get('f_max_hz', 0.0)):.1f}\t"
+            f"{ev.get('plain_name', ev.get('call_type', ''))}\t{float(ev.get('confidence', 0.0)):.3f}\t"
+            f"{ev.get('voice_id', '')}\t{ev.get('call_type', '')}"
+        )
+    return PlainTextResponse(
+        "\n".join(lines) + "\n",
+        media_type="text/plain; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="raven_v2_pod_table.txt"'},
+    )
+
+
+@app.get("/api/pod/catalog")
+def list_pod_catalog():
+    """List saved signature-whistle voice templates from the persistent Pod Catalog."""
+    return {"voices": _get_pod_catalog().list_voices()}
+
+
+@app.post("/api/pod/catalog")
+def save_pod_catalog_voice(body: dict):
+    """Save or rename a discovered dolphin voice in the persistent Pod Catalog."""
+    if PUBLIC_DEMO:
+        raise HTTPException(403, "Persistent pod catalog writes are disabled in public demo mode.")
+    try:
+        rec = _get_pod_catalog().save_voice(
+            name=str(body.get("name", "")),
+            template_contour=body.get("template_contour") or [],
+            notes=str(body.get("notes", "")),
+            source_audio=str(body.get("source_audio", "")),
+            voice_id=body.get("id"),
+        )
+        return {"ok": True, "voice": rec}
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.delete("/api/pod/catalog/{voice_id}")
+def delete_pod_catalog_voice(voice_id: str):
+    if PUBLIC_DEMO:
+        raise HTTPException(403, "Persistent pod catalog writes are disabled in public demo mode.")
+    if not _get_pod_catalog().delete_voice(voice_id):
+        raise HTTPException(404, f"unknown voice id {voice_id!r}")
+    return {"deleted": voice_id}
 
 
 @app.get("/api/benchmarks")
