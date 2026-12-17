@@ -209,3 +209,148 @@ def test_pod_catalog_and_v2_api_endpoints(tmp_path):
     rv2 = c.get(f"/api/audio/{aid}/raven-v2")
     assert rv2.status_code == 200
     assert "Voice_ID\tCall_Type" in rv2.text.splitlines()[0]
+
+    # FM resynthesis endpoint
+    rs = c.get(f"/api/audio/{aid}/resynthesize?start=0.2&end=1.4")
+    assert rs.status_code == 200
+    assert rs.headers["content-type"] == "audio/wav"
+    assert "never broadcast" in rs.headers.get("x-ethics-notice", "").lower()
+
+    # Ethogram semantic grounding endpoint (demo preset)
+    eg = c.post(f"/api/audio/{aid}/ethogram", json={"preset": "demo"})
+    assert eg.status_code == 200
+    eg_d = eg.json()
+    assert eg_d["n_aligned_calls"] >= 8
+    assert eg_d["mutual_information_bits"] >= 0.0
+
+    # Pod Passport export (<25 KB, zero raw audio) + cross-passport compare
+    pp = c.get(f"/api/audio/{aid}/passport")
+    assert pp.status_code == 200
+    assert len(pp.content) < 25 * 1024
+    p1 = pp.json()
+    assert p1["schema"] == "delphinus-pod-passport" and "sha256" in p1
+    p2 = {**p1, "deployment": {**p1["deployment"], "name": "Return Deployment"}}
+    cmp_r = c.post("/api/passports/compare", json={"passports": [p1, p2]})
+    assert cmp_r.status_code == 200
+    cmp_d = cmp_r.json()
+    assert cmp_d["n_reid_matches"] >= 3
+    assert cmp_d["dialect_distance_matrix"][0][1] == 0.0
+
+    # Open-Ocean stations & SSRF allowlist rejection (403)
+    st_r = c.get("/api/ocean/stations")
+    assert st_r.status_code == 200 and len(st_r.json()["stations"]) == 3
+    bad_ssrf = c.post("/api/ocean/import", json={"url": "https://evil.example.com/payload.wav"})
+    assert bad_ssrf.status_code == 403
+
+
+# --------------------------------------------------------- 6. FM Resynthesis Physics
+def test_fm_resynthesis_phase_continuity_and_f0_recovery():
+    from acoustics.resynthesis import resynthesize_contour
+    from preprocessing.contours import extract_whistle_contour
+
+    sr = 48000
+    pts = [[0.0, 6000.0], [0.4, 10000.0], [0.8, 14000.0]]
+    y, meta = resynthesize_contour(pts, sr=sr, fade_ms=10.0)
+    assert len(y) > 0 and float(np.max(np.abs(y))) <= 0.90 + 1e-6
+    assert abs(float(y[0])) < 1e-3 and abs(float(y[-1])) < 1e-3  # smooth fade-in/out
+    assert "never broadcast" in meta["ethics_notice"].lower()
+
+    # Re-track resynthesized whistle: median F0 should recover ~10,000 Hz within < 2%
+    tracked = extract_whistle_contour(y, sr, n_fft=2048, hop=512)
+    assert tracked["f0_median_hz"] is not None
+    assert abs(tracked["f0_median_hz"] - 10000.0) / 10000.0 < 0.02
+
+
+# --------------------------------------------------------- 7. Language Laws (Zipf Brevity, Menzerath, Sainburg MI)
+def test_language_laws_zipf_brevity_menzerath_and_sainburg_mi():
+    from social.linguistics import compute_menzerath_altmann, compute_mi_decay, compute_zipf_brevity
+
+    # Zipf Brevity: frequent tokens are strictly shorter -> negative Spearman rho
+    brief_specs = [("A", 20, 200.0), ("B", 10, 450.0), ("C", 5, 800.0), ("D", 2, 1200.0)]
+    evs, seq = [], []
+    t = 0.0
+    for tok, cnt, dur_ms in brief_specs:
+        for _ in range(cnt):
+            evs.append({"start_s": t, "end_s": t + dur_ms / 1000.0, "duration_ms": dur_ms})
+            seq.append(tok)
+            t += 2.0
+    zb = compute_zipf_brevity(evs, seq)
+    assert zb["spearman_rho"] is not None and zb["spearman_rho"] < -0.9
+
+    # Menzerath-Altmann: longer bouts have shorter constituent calls -> negative rho & slope
+    ma_evs = []
+    t = 0.0
+    for n_calls, dur_ms in [(1, 1000.0), (2, 700.0), (4, 420.0), (7, 240.0), (10, 150.0)]:
+        for _ in range(n_calls):
+            ma_evs.append({"start_s": t, "end_s": t + dur_ms / 1000.0, "duration_ms": dur_ms})
+            t += dur_ms / 1000.0 + 0.4
+        t += 6.0  # > 3s gap starts new bout
+    ma = compute_menzerath_altmann(ma_evs)
+    assert ma["n_bouts"] == 5
+    assert ma["spearman_rho"] is not None and ma["spearman_rho"] < -0.9
+    assert ma["power_slope"] is not None and ma["power_slope"] < 0.0
+
+    # Sainburg MI decay: >= 0 everywhere; elevated lag-1 MI on Markov chain & periodic lag-4 MI on periodic seq
+    rng = np.random.default_rng(7)
+    markov_seq = ["A"]
+    for _ in range(199):
+        prev = markov_seq[-1]
+        if prev == "A":
+            markov_seq.append("B" if rng.random() < 0.85 else "A")
+        else:
+            markov_seq.append("A" if rng.random() < 0.85 else "B")
+    md = compute_mi_decay(markov_seq, max_lag=6, n_shuffles=15, seed=7)
+    assert all(v >= 0.0 for v in md["mi_corrected_bits"])
+    assert md["mi_corrected_bits"][0] > 0.1
+    assert md["fits"]["exponential"]["aic"] is not None and md["fits"]["power_law"]["aic"] is not None
+    assert md["fits"]["exponential"]["aic"] <= md["fits"]["power_law"]["aic"] + 2.0
+
+
+# --------------------------------------------------------- 8. Ethogram Grounding, Open-Ocean S3 & JOSS YAML
+def test_ethogram_mi_fdr_open_ocean_xml_and_joss_paper():
+    import yaml
+    from datasets.open_ocean import parse_s3_list_xml, validate_open_ocean_url
+    from social.ethogram import ground_ethogram, parse_ethogram_csv
+
+    # Planted perfect motif->behavior correlation -> high MI, lift > 1, p < 0.05, p <= q <= 1.0
+    evs = []
+    etho_lines = ["start_s,end_s,behavior"]
+    for i in range(16):
+        t0 = float(i * 4)
+        beh = "foraging" if i % 2 == 0 else "social"
+        motif = "feeding_buzz" if i % 2 == 0 else "Voice_A"
+        evs.append({"start_s": t0 + 0.5, "end_s": t0 + 1.5, "voice_id": motif, "call_type": motif})
+        etho_lines.append(f"{t0},{t0 + 3.5},{beh}")
+    rows = parse_ethogram_csv("\n".join(etho_lines))
+    res = ground_ethogram(evs, rows, n_perms=200, seed=42)
+    assert res["mutual_information_bits"] > 0.9
+    assert res["global_p_value"] < 0.05
+    for assoc in res["associations"]:
+        assert assoc["lift"] > 1.5
+        assert assoc["p_value"] <= assoc["q_value_fdr"] <= 1.0
+
+    # Open-Ocean S3 XML parser & strict SSRF allowlist
+    sample_xml = """<?xml version="1.0" encoding="UTF-8"?>
+    <ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+      <Contents><Key>rpi_orcasound_lab/clip_01.wav</Key><Size>123456</Size><LastModified>2026-01-01T00:00:00Z</LastModified></Contents>
+      <Contents><Key>rpi_orcasound_lab/readme.txt</Key><Size>100</Size></Contents>
+    </ListBucketResult>"""
+    parsed = parse_s3_list_xml(sample_xml, "https://audio-orcasound-net.s3.amazonaws.com")
+    assert len(parsed) == 1 and parsed[0]["name"] == "clip_01.wav"
+    assert validate_open_ocean_url(parsed[0]["url"]).startswith("https://audio-orcasound-net.s3.amazonaws.com/")
+    try:
+        validate_open_ocean_url("http://169.254.169.254/latest/meta-data/")
+        assert False, "SSRF allowlist should have rejected metadata URL"
+    except PermissionError:
+        pass
+
+    # JOSS paper.md YAML frontmatter & paper.bib presence
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    paper_md = open(os.path.join(repo, "paper", "paper.md"), encoding="utf-8").read()
+    parts = paper_md.split("---")
+    assert len(parts) >= 3
+    fm = yaml.safe_load(parts[1])
+    for k in ("title", "tags", "authors", "affiliations", "date", "bibliography"):
+        assert k in fm and fm[k]
+    assert fm["bibliography"] == "paper.bib"
+    assert os.path.isfile(os.path.join(repo, "paper", "paper.bib"))

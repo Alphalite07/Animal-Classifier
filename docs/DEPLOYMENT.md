@@ -15,7 +15,7 @@ that deploys a 100% client-side interactive bioacoustics demo to:
 Every push to `main` (or manual **Run workflow** in Actions) automatically runs
 `python scripts/sync_demo_data.py` → `cd web && npm ci && npm run build:pages`
 and publishes `web/dist-pages/`. All 9 verified JSON benchmark reports, all
-53 citations (`references.json` + `references.bib`) -> updated to **61 verified citations** in `v2.0.0`, and the 7-basin cetacean
+53 citations (`references.json` + `references.bib`) -> updated to **68 verified citations** in `v2.0.0`, and the 7-basin cetacean
 registry are synced automatically with zero drift.
 
 ## Public-demo mode (recommended for any hosted FastAPI deployment)

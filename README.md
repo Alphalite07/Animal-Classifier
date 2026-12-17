@@ -5,17 +5,23 @@
 ![Version](https://img.shields.io/badge/version-2.0.0-blue)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
-![Tests](https://img.shields.io/badge/tests-70%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-73%20passing-brightgreen)
 
 **DELPHINUS v2.0.0** is an open-source cetacean communication & pod intelligence
 platform for dolphin call-type decomposition, **SIGID signature-whistle voice
 discovery**, statistically tested **turn-taking conversations**, **bioacoustic
 syntax / information theory**, acoustic similarity search, and **leakage-proof
-evaluation** (session-grouped CV), grounded in **61 peer-reviewed citations**
-([research/](research/)). Benchmarks run on both **real OpenWhistle hydrophone
-audio** (CC BY 4.0) and a clearly labelled **simulated** suite used only for
-controlled ablation. Social/behavioral outputs always show exact acoustic
-telemetry and literature citations—**never** speculative English translations.
+evaluation** (session-grouped CV), grounded in **68 peer-reviewed citations**
+([research/](research/)) and accompanied by a JOSS submission manuscript
+([paper/paper.md](paper/paper.md)). Benchmarks run on both **real OpenWhistle
+hydrophone audio** (CC BY 4.0) and a clearly labelled **simulated** suite used
+only for controlled ablation. Social/behavioral outputs always show exact
+acoustic telemetry and literature citations—**never** speculative English
+translations.
+
+![Architecture & Design Rationale — evidence-backed engineering decisions and end-to-end streaming flow](docs/screenshots/architecture_1440.png)
+
+*Architecture & Design Rationale (`v2.0.0`) — why each method was chosen, backed by measured `reports/` benchmarks and peer-reviewed literature.*
 
 ![Pod Intelligence — SIGID signature whistles, 2D clickable Sound Atlas, directed social graph, permutation test, and Markov/entropy syntax](docs/screenshots/pod_intelligence_1440.png)
 
@@ -85,7 +91,7 @@ pip install -r requirements.txt
 cd web && npm ci && npm run build && cd ..   # React UI -> web/dist
 python run.py                                # app at http://localhost:8000 (Simple mode by default)
 python run.py --open                         # optional: also open your browser
-python -m pytest -q                          # 70 tests
+python -m pytest -q                          # 73 tests
 ```
 
 **Docker** (v2.0.0): `docker build -t delphinus:2.0.0 .` then
@@ -102,8 +108,9 @@ Pro export — every metric from `research/` is unchanged.
 - **5-Class Acoustic Repertoire (`acoustics/repertoire.py`):** physics-grounded decomposition into `tonal_whistle`, `burst_pulse` (Herzing 1996), `feeding_buzz` (Au 1993), `click_train`, and `overlapping_chorus` with exact ICI, slope, pulse rate, F0 range, and literature scope notes.
 - **SIGID Signature Whistle Discovery & Persistent Pod Catalog (`social/sigid.py`, `social/catalog.py`):** Sakoe–Chiba banded DTW clustering, Janik et al. (2013) repeated-bout SIGID criterion (`1–10 s` IWI), sub-variant detection, minimum acoustic pod size, and persistent naming/re-matching (`GET/POST /api/pod/catalog`).
 - **Turn-Taking Conversations & Permutation Null Test (`social/conversations.py`):** call-and-response latency (`0.15–3.0 s`), vocal copying detection (King & Janik 2013), directed social graph + **GraphML export** (`GET /api/audio/{id}/social.graphml`), and a 500× shuffled-interval permutation test reporting `z_score` and empirical `p_value`.
-- **Bioacoustic Syntax, Information Theory, Novelty & 2D Sound Atlas (`social/syntax.py`, `social/context.py`):** Markov transition matrix, recurring motifs, Shannon entropy `H₁` / conditional rate `H₂` / normalized redundancy, Zipf rank-frequency curve, novelty outlier scoring, pure-NumPy 2D PCA Sound Atlas, behavioral context timeline, and v2-enriched Raven Pro export (`Voice_ID`, `Call_Type`).
-- **`Pod Intelligence` UI Tab + Interactive Live Demo:** 1-click **18 s Multi-Voice Pod Dialogue** preset, clickable 2D Sound Atlas, directed social graph, and full 100% client-side GitHub Pages Live Demo ([alphalite07.github.io/Animal-Classifier](https://alphalite07.github.io/Animal-Classifier/)). Cited alongside independent field context such as Google DeepMind's DolphinGemma (2025).
+- **Bioacoustic Syntax, Language Laws, Ethogram Grounding, Novelty & 2D Sound Atlas (`social/linguistics.py`, `social/ethogram.py`, `social/context.py`):** Markov transition matrix, Shannon `H₁`/`H₂` & redundancy, **Zipf's Law of Brevity**, **Menzerath–Altmann Law**, **Sainburg `I(lag)` MI decay** (Exponential vs. Power-law AIC), **Ethogram CSV Semantic Grounding** (Lift, `I(Motif; Behavior)` bits, exact permutation `p`, Benjamini–Hochberg FDR `q`), pure-NumPy 2D PCA Sound Atlas, behavioral context timeline, and v2-enriched Raven Pro export (`Voice_ID`, `Call_Type`).
+- **Pure-Contour FM Resynthesis, Decentralized Pod Passports & Open-Ocean S3 Connector (`acoustics/resynthesis.py`, `social/passports.py`, `datasets/open_ocean.py`):** phase-continuous FM contour resynthesis (`GET /api/audio/{id}/resynthesize`, with MMPA ethics notice), compact `< 25 KB` zero-audio `.passport.json` export & cross-deployment individual re-identification (`POST /api/passports/compare`), and zero-`boto3` SSRF-allowlisted AWS Open Data connector for Orcasound, MBARI MARS, and NOAA NCEI (`scripts/fetch_ocean_clip.py`).
+- **`Pod Intelligence` + `Architecture` UI Tabs, JOSS Paper & Live Demo:** 1-click **18 s Multi-Voice Pod Dialogue** preset, clickable 2D Sound Atlas, directed social graph, interactive **Why We Chose This Architecture** tab, JOSS manuscript ([paper/paper.md](paper/paper.md)), and 100% client-side GitHub Pages Live Demo ([alphalite07.github.io/Animal-Classifier](https://alphalite07.github.io/Animal-Classifier/)). Cited alongside independent field context such as Google DeepMind's DolphinGemma (2025).
 
 Recordings open on the **whole timeline** (Fit All), never trapped in a
 4-second window — 500 MB+ files stream from disk without loading into memory.

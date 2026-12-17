@@ -15,8 +15,15 @@ All notable changes to DELPHINUS are recorded here. The format follows
 - **Turn-Taking Conversations, Vocal Copying & Permutation Null Test (`social/conversations.py`)**: `0.15–3.0 s` call-and-response exchange detection, vocal copying / contour matching (King & Janik 2013), directed social interaction graph with **GraphML export** (`GET /api/audio/{id}/social.graphml`), 500× shuffled-interval permutation null test (`z_score`, empirical `p_value`), and evidence-backed chronological transcript.
 - **Bioacoustic Syntax, Information Theory, Novelty & 2D Sound Atlas (`social/syntax.py`, `social/context.py`)**: first-order Markov transition matrix, recurring motifs, Shannon entropy `H₁`, conditional entropy rate `H₂` (`0 <= H₂ <= H₁ <= log2(K)`), normalized redundancy, Zipf rank-frequency slope, novelty outlier scoring, pure-NumPy 2D PCA Sound Atlas, behavioral context timeline, and v2-enriched Raven Pro export (`GET /api/audio/{id}/raven-v2` with `Voice_ID` and `Call_Type`).
 - **`Pod Intelligence` UI Tab (`web/src/components/PodIntelligence.tsx`) & Upgraded Live Demo (`web/src/demo/browserPodIntelligence.ts`)**: 1-click **18 s Multi-Voice Pod Dialogue** preset, clickable 2D Sound Atlas (plays exact call at `1×`/`0.25×`), Pod Conversation Feed, directed social graph, Markov heatmap, Zipf plot, and 100% client-side GitHub Pages support.
-- **8 Newly Web-Verified Peer-Reviewed Citations**: `janik2013sigid`, `king2013pnas`, `quick2012`, `herzing1996`, `kershenbaum2016`, `shannon1948`, `sakoe1978`, and `dolphingemma2025` (independent field context) — **61 verified citations** total.
-- **v2.0 Communication Math & API Tests (`tests/test_v20_pod_intelligence.py`)**: test suite grows 65 → **70 passing tests** (`0 failed, 0 skipped`).
+- **Language Laws, Ethogram Grounding, FM Resynthesis, Pod Passports, Open-Ocean S3 & JOSS Paper**:
+  - `social/linguistics.py`: Zipf's Law of Brevity, Menzerath–Altmann Law, and Sainburg et al. (2019) bias-corrected long-range MI decay `I(lag=k)` with Exponential vs. Power-law AIC comparison.
+  - `social/ethogram.py` (`POST /api/audio/{id}/ethogram`): timestamped CSV semantic grounding with Lift, `I(Motif; Behavior)` bits, exact Phipson–Smyth permutation `p`, and Benjamini–Hochberg FDR `q`-values.
+  - `acoustics/resynthesis.py` (`GET /api/audio/{id}/resynthesize`): phase-continuous pure-contour FM whistle resynthesis with raised-cosine fades and mandatory MMPA ethics notice.
+  - `social/passports.py` (`GET /api/audio/{id}/passport`, `POST /api/passports/compare`): `< 25 KB` zero-audio Acoustic Pod Passports with cross-deployment DTW re-identification and dialect distance matrix.
+  - `datasets/open_ocean.py` + `scripts/fetch_ocean_clip.py` (`GET /api/ocean/stations`, `/recordings`, `POST /api/ocean/import`): SSRF-allowlisted zero-`boto3` AWS S3 Open Data connector for Orcasound, MBARI MARS, and NOAA NCEI.
+  - `web/src/components/DesignRationale.tsx` (`Architecture` tab) and JOSS submission manuscript (`paper/paper.md` + `paper/paper.bib`).
+- **15 Newly Web-Verified Peer-Reviewed Citations**: `janik2013sigid`, `king2013pnas`, `quick2012`, `herzing1996`, `kershenbaum2016`, `sainburg2019`, `ferrericancho2013`, `altmann1980`, `shannon1948`, `sakoe1978`, `phipson2010`, `benjamini1995`, `orcasound2024`, `mbarimars2024`, and `dolphingemma2025` — **68 verified citations** total.
+- **v2.0 Communication Math & API Tests (`tests/test_v20_pod_intelligence.py`)**: test suite grows 58 → **73 passing tests** (`0 failed, 0 skipped`).
 
 ### Changed
 
