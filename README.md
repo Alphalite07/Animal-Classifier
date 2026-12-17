@@ -181,7 +181,7 @@ Top sources this platform depends on:
   author = {DELPHINUS contributors},
   title  = {Dolphin Acoustic Intelligence: leakage-proof classification
             and similarity search for dolphin vocalisations},
-  version = {1.2.0},
+  version = {2.0.0},
   year   = {2026},
   howpublished = {\url{https://github.com/Alphalite07/Animal-Classifier}},
   note   = {Underlying literature: research/references.json (canonical registry);
