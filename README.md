@@ -1,16 +1,21 @@
 # Dolphin Acoustic Intelligence
 
 [![CI](https://github.com/Alphalite07/Animal-Classifier/actions/workflows/ci.yml/badge.svg)](https://github.com/Alphalite07/Animal-Classifier/actions/workflows/ci.yml)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0EA5E9)](https://alphalite07.github.io/Animal-Classifier/)
 ![Version](https://img.shields.io/badge/version-1.2.0-blue)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
-![Tests](https://img.shields.io/badge/tests-58%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-65%20passing-brightgreen)
 
 Research platform for dolphin call-type classification, acoustic similarity
 search, and **leakage-proof evaluation** (session-grouped CV), grounded in
 peer-reviewed bioacoustics literature ([research/](research/)). Benchmarks
 run on both **real OpenWhistle hydrophone audio** (CC BY 4.0) and a clearly
 labelled **simulated** suite used only for controlled ablation.
+
+![Interactive Browser Demo — 100% client-side Web Audio spectrogram, whistle contours, ocean-basin selector, and synced benchmarks](docs/screenshots/live_demo_1440.png)
+
+*Interactive Live Demo ([alphalite07.github.io/Animal-Classifier](https://alphalite07.github.io/Animal-Classifier/)) — 100% client-side Web Audio FFT spectrograms, whistle contour tracking, `0.25×` time-expansion playback, and live synced Perch 2.0 / ONNX benchmarks.*
 
 ![Simple mode — whistle detected: full spectrogram with the swept whistle, audio-health badge, and the plain-English verdict](docs/screenshots/simple_scanned_1440.png)
 
@@ -72,7 +77,7 @@ pip install -r requirements.txt
 cd web && npm ci && npm run build && cd ..   # React UI -> web/dist
 python run.py                                # app at http://localhost:8000 (Simple mode by default)
 python run.py --open                         # optional: also open your browser
-python -m pytest -q                          # 58 tests
+python -m pytest -q                          # 65 tests
 ```
 
 **Docker** (v1.2.0): `docker build -t delphinus:1.2.0 .` then

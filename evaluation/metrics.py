@@ -34,7 +34,8 @@ def bootstrap_ci(y_true, probs, metric_fn, n_boot=200, seed=42):
 
 
 def brier_score_multiclass(y_true, probs) -> float:
-    """Mean squared error between one-hot truth and predicted probabilities."""
+    """Multiclass Brier score in [0, 2]: mean squared L2 error between one-hot truth
+    and predicted probability vectors (for K=2 binary tasks, equals 2x binary Brier)."""
     n, k = probs.shape
     onehot = np.zeros_like(probs); onehot[np.arange(n), y_true] = 1.0
     return float(np.mean(np.sum((probs - onehot) ** 2, axis=1)))

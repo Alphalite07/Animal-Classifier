@@ -85,7 +85,7 @@ def probe_cv(emb: np.ndarray, y: np.ndarray, folds) -> np.ndarray:
     oof = np.zeros((len(y), len(np.unique(y))))
     for tr, te in folds:
         sc = StandardScaler().fit(emb[tr])
-        clf = LogisticRegression(max_iter=1000, C=1.0, class_weight="balanced")
+        clf = LogisticRegression(max_iter=1000, class_weight="balanced")
         clf.fit(sc.transform(emb[tr]), y[tr])
         p = clf.predict_proba(sc.transform(emb[te]))
         for j, c in enumerate(clf.classes_):

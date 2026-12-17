@@ -26,7 +26,7 @@ import soundfile as sf
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from evaluation.leakage import grouped_folds, random_folds
+from evaluation.leakage import audit_sessions, grouped_folds, random_folds
 from evaluation.metrics import full_report, mcnemar_test
 from models.foundation_probe import probe_cv
 from models.perch_onnx import Perch2OnnxExtractor
@@ -83,6 +83,7 @@ def main(argv: list[str] | None = None) -> int:
     emb = ext.embed(arrs, native_sr, batch_size=args.batch_size, time_expand=args.time_expand)
 
     g_folds = grouped_folds(y, g, n_splits=5, seed=42)
+    audit_sessions(g_folds, g)
     r_folds = random_folds(y, n_splits=5, seed=42)
     oof_grouped = probe_cv(emb, y, g_folds)
     oof_random = probe_cv(emb, y, r_folds)

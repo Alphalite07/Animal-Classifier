@@ -57,7 +57,9 @@ reporting (Frey 2026).
 
 ## Metrics reported
 Accuracy, balanced accuracy, macro/weighted F1, per-class P/R/F1, macro
-PR-AUC, ECE, Brier score, AURC, bootstrap CIs. See research/RESULTS_TABLE.md.
+PR-AUC, ECE (10-bin, `[0, 1]`), multiclass Brier score (`∈ [0, 2]`, equal to
+`2×` binary Brier for `K = 2` tasks — see `evaluation/metrics.py`), AURC,
+exact two-sided McNemar test, and bootstrap CIs. See `research/RESULTS_TABLE.md`.
 
 ## References
 Canonical keys (full verified list: `research/references.json`,

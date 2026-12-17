@@ -26,15 +26,18 @@ def analyze_audio_health(y: np.ndarray, sr: int) -> dict:
                 "rms": 0.0, "peak": 0.0, "dc_offset": 0.0, "clipping_pct": 0.0,
                 "snr_db": 0.0, "spectral_flatness": 1.0, "bandwidth_hz": 0.0,
                 "warnings": ["empty audio"], "ok": False}
-    rms = float(np.sqrt(np.mean(y ** 2) + 1e-12))
     peak = float(np.max(np.abs(y)))
     dc = float(np.mean(y))
     clipping_pct = float(np.mean(np.abs(y) >= 0.999) * 100.0)
+    # Remove DC offset before AC RMS, SNR, and spectral diagnostics so DC never
+    # biases the noise floor or inflates bin-0 energy.
+    y_ac = remove_dc(y)
+    rms = float(np.sqrt(np.mean(y_ac ** 2) + 1e-12))
     # SNR: loudest decile frames vs quietest decile frames (robust ambient estimate)
     frame = max(1, int(sr * 0.05))
-    n = len(y) // frame
+    n = len(y_ac) // frame
     if n >= 4:
-        fr = np.sqrt((y[:n * frame].reshape(n, frame).astype(np.float64) ** 2).mean(axis=1) + 1e-12)
+        fr = np.sqrt((y_ac[:n * frame].reshape(n, frame).astype(np.float64) ** 2).mean(axis=1) + 1e-12)
         noise = float(np.percentile(fr, 10))
         signal = float(np.percentile(fr, 90))
         snr_db = float(20 * np.log10((signal + 1e-12) / (noise + 1e-12)))
@@ -42,7 +45,7 @@ def analyze_audio_health(y: np.ndarray, sr: int) -> dict:
         snr_db = 0.0
     try:
         from feature_extraction.features import stft_mag
-        mag = stft_mag(y, n_fft=min(1024, max(64, len(y))), hop=512)
+        mag = stft_mag(y_ac, n_fft=min(1024, max(64, len(y_ac))), hop=512)
         flat = _spectral_flatness(mag.mean(axis=1)) if mag.size else 1.0
         freqs = np.linspace(0, sr / 2, mag.shape[0])
         power = (mag.mean(axis=1) ** 2)

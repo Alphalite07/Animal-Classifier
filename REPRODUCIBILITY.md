@@ -15,12 +15,12 @@ Grad-CAM, exact telemetry, and Raven Pro export. `SimpleDolphinClassifier`
 ## Commands (in order)
 ```bash
 pip install -r requirements.txt
-python -m pytest tests/ -q                                  # 24 tests (incl. streaming API + beginner model)
-python -m training.baseline_sklearn                         # RF report (simulated)
-python -m training.train_cnn --model small_cnn --epochs 25  # CNN (simulated)
-python -m experiments.run_benchmark                         # reports/BENCHMARK.md
+python -m pytest tests/ -q                                  # full test suite (0 failed, 0 skipped)
+python scripts/export_onnx.py --quantize int8 --benchmark reports/onnx_benchmark.json
+python scripts/benchmark_perch.py                           # real OpenWhistle Perch 2.0 ONNX 5-fold grouped CV
+python scripts/sync_demo_data.py                            # sync verified JSONs to web/public/demo-data/
 python scripts/make_results_table.py                        # research/RESULTS_TABLE.md/.tex
-cd web && npm ci && npm run build && cd ..                 # React UI bundle -> web/dist
+cd web && npm ci && npm run build && npm run build:pages && cd ..
 python run.py                                               # app at http://localhost:8000 (Simple mode; Research toggle in-app)
 python scripts/visual_qa.py                                 # Playwright screenshots of the React app (needs server + chromium)
 ```
@@ -38,8 +38,14 @@ python scripts/fetch_real_data.py --src /path/to/clips --out data/manifest.csv -
 Then retrain on the manifest with grouped folds; simulated reports remain
 separate. Seeds: 42 everywhere (`configs/default.json`).
 
-## Foundation models
-Perch 2.0 / SurfPerch / AVES / NatureLM-audio are documented candidates
-(research/) but NOT wired in: Perch needs TensorFlow+Hoplite (unavailable/
-heavy here); OpenWhistle provides `dolphinteam/OpenWhistle-Wav2Vec2.0` via
-HF for future probing. No pretrained dolphin claim is made.
+## Foundation models (v1.2.0)
+- **Google Perch 2.0 ONNX (`models/perch_onnx.py` + `scripts/benchmark_perch.py`)**:
+  uses the Apache-2.0 ONNX release `justinchuby/Perch-onnx` (`perch_v2_no_dft.onnx`,
+  5 s @ 32 kHz, 1536-dim embeddings, lazy-cached in `~/.cache/delphinus/models/`).
+  Real OpenWhistle 5-fold session-grouped CV (480 clips / 189 sessions):
+  **0.865** balanced accuracy, **0.865** macro-F1, **0.093** ECE, **0.227** multiclass Brier,
+  **−0.21 pp** leakage gap, McNemar **p = 6.84×10⁻¹⁹** vs RF (`reports/perch_benchmark.json`).
+- **OpenWhistle-Wav2Vec2 (`scripts/foundation_benchmark.py`)**: 0.535 balanced accuracy
+  (negative result vs RF `0.633`, McNemar p = 0.0022; `reports/foundation_benchmark.json`).
+- **Google Multispecies Whale (`models/multispecies.py`)**: optional adapter when local
+  `google/multispecies-whale` ONNX weights are supplied via `DELPHINUS_WHALE_MODEL_PATH`.
