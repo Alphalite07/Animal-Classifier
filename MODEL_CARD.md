@@ -1,10 +1,11 @@
-# Model Card — Dolphin Acoustic Classifier (research prototype)
+# Model Card — Dolphin Acoustic Classifier (DELPHINUS v1.2.0)
 
 ## Intended use
 Research evaluation of acoustic classification pipelines (call-type:
 whistle / click / burst-pulse / ambient) and similarity search, on
-labelled recordings with session-grouped evaluation. **Not** a field
-deployment tool and **not** a species identifier.
+labelled recordings with session-grouped evaluation, plus multi-species
+transfer learning via frozen Perch 2.0 ONNX embeddings and ocean-basin
+geographic/seasonal priors. **Not** a certified regulatory compliance tool.
 
 ## Training data (current build)
 Two tracks, never mixed:
@@ -13,9 +14,18 @@ Two tracks, never mixed:
   from these.
 - **Real OpenWhistle** (CC BY 4.0): 480 clips / 189 sessions / 96 kHz native,
   session-grouped 5-fold CV. Headline measured results — RandomForest
-  balanced accuracy 0.633, SmallCNN + time-roll **0.650**, foundation probe
-  0.535 (McNemar vs RF p = 0.0022, a negative result), leakage gap +2.99 pp.
-  See `research/RESULTS_TABLE.md` and `research/EXPERIMENTS.md` (E10–E13).
+  balanced accuracy 0.633, SmallCNN + time-roll 0.650, Wav2Vec2 probe 0.535
+  (McNemar vs RF p = 0.0022, negative result), and **Perch 2.0 ONNX 1536-dim
+  linear probe 0.865** (macro-F1 0.865, ECE 0.093, Brier 0.227, leakage gap
+  −0.21 pp, McNemar vs RF p = 6.84×10⁻¹⁹, 22.2 ms/clip CPU).
+  See `research/RESULTS_TABLE.md` and `research/EXPERIMENTS.md` (E10–E17).
+
+## Edge Runtime & Quantization (`reports/onnx_benchmark.json`)
+`SmallCNN` exports to ONNX (`opset=17`, dynamic batch/time axes) via
+`scripts/export_onnx.py` with FP32 numerical parity `max_abs_diff = 3.81e-06`
+and runs with zero PyTorch dependency via `models/onnx_runtime.py`:
+- **ONNX FP32 (4.73 MB)**: `1.78 ms/win` at batch 1 (**1.56× faster** than PyTorch FP32 `2.78 ms/win`); `0.49 ms/win` at batch 16 (**1.44× faster** than PyTorch FP32 `0.71 ms/win`).
+- **ONNX INT8 dynamic (1.21 MB)**: **3.9× smaller** file size for flash-constrained edge storage, at `9.77 ms/win` (B1) / `1.39 ms/win` (B16) on desktop x86 CPU without VNNI (slower than FP32 — logged honestly).
 
 The beginner front door is `SimpleDolphinClassifier`
 (`models/beginner_model.py`): folder-labelled `.wav` files in, streaming

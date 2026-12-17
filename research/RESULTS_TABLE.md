@@ -19,9 +19,18 @@
 |---|---|---|---|---|
 | RandomForest (grouped 5-fold CV) | 0.633 | 0.633 | 0.030 | 0.451 |
 | **Leakage gap (random − grouped bal-acc)** | **2.99 pp** | — | — | — |
+| **Perch 2.0 ONNX probe (1536-dim, McNemar vs RF p=6.84e-19)** | **0.865** | **0.865** | **0.093** | **0.227** |
 | Foundation probe (dolphinteam/OpenWhistle-Wav2Vec2.0-10pct, McNemar vs RF p=0.0022) | 0.535 | 0.535 | 0.315 | 0.707 |
 | SmallCNN logmel | 0.613 | 0.612 | 0.107 | 0.488 |
 | SmallCNN logmel+timeroll | 0.650 | 0.635 | 0.050 | 0.423 |
 | SmallCNN pcen | 0.615 | 0.609 | 0.074 | 0.454 |
 
-Real-audio ablations vs synthetic: time-roll **helps** on real (+0.037 bal-acc: 0.613→0.650) vs hurt synthetic (E4); PCEN ≈ neutral real (0.615) vs negative synthetic (E3). See EXPERIMENTS.md.
+Real-audio ablations vs synthetic: time-roll **helps** on real (+0.037 bal-acc: 0.613→0.650) vs hurt synthetic (E4); PCEN ≈ neutral real (0.615) vs negative synthetic (E3). Perch 2.0 ONNX (1536-dim bioacoustic embeddings @ 32 kHz) reaches **0.865** grouped balanced accuracy (+21.5 pp over SmallCNN+time-roll, leakage gap −0.21 pp, McNemar p=6.84e-19 vs RF). See EXPERIMENTS.md.
+
+## ONNX Edge Runtime CPU Benchmark (SmallCNN)
+
+| Runtime | Size (MB) | Batch 1 (ms/win) | Batch 16 (ms/win) | Speedup (B1 / B16) |
+|---|---:|---:|---:|---:|
+| PyTorch FP32 (CPU) | 4.75 | 2.78 | 0.71 | 1.00× / 1.00× |
+| ONNX FP32 (CPU, zero-PyTorch) | 4.73 | 1.78 | 0.49 | 1.56× / 1.44× |
+| ONNX INT8 dynamic (CPU) | 1.21 | 9.77 | 1.39 | 0.28× / 0.51× |

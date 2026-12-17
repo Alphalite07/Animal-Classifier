@@ -2,7 +2,7 @@ import os, sys
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from datasets.synthetic import build_dataset, CLASSES
+from datasets.synthetic import build_dataset
 from feature_extraction.features import feature_vector, log_mel, pcen, mel_power
 from evaluation.leakage import grouped_folds, audit_sessions, leakage_diagnostic
 from evaluation.calibration import fit_temperature, softmax, risk_coverage, threshold_for_risk
@@ -17,7 +17,7 @@ def test_zero_session_leakage_in_grouped_folds():
 
 
 def test_audit_detects_leakage():
-    y = np.array([0, 0, 1, 1]); g = np.array([1, 1, 2, 2])
+    g = np.array([1, 1, 2, 2])
     bad = [(np.array([0, 2]), np.array([1, 3]))]  # session 1 and 2 both split
     try:
         audit_sessions(bad, g)

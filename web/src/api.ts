@@ -117,8 +117,26 @@ export async function fetchSpectrogram(
   return r.json();
 }
 
-export async function classifyWindow(id: string, start: number, end: number, model: string): Promise<ClassifyResult> {
-  const r = await fetch(`/api/audio/${id}/classify?start=${start}&end=${end}&model=${model}`);
+export interface BasinSummary {
+  id: string; name: string; n_species: number; species: string[];
+}
+export async function fetchBasins(): Promise<BasinSummary[]> {
+  const r = await fetch("/api/basins");
+  if (!r.ok) return [];
+  const d = await r.json();
+  return d.basins ?? [];
+}
+export async function fetchSystemHealth(): Promise<Record<string, any> | null> {
+  const r = await fetch("/api/health");
+  if (!r.ok) return null;
+  return r.json();
+}
+export async function classifyWindow(
+  id: string, start: number, end: number, model: string, basin?: string,
+): Promise<ClassifyResult> {
+  const p = new URLSearchParams({ start: String(start), end: String(end), model });
+  if (basin) p.set("basin", basin);
+  const r = await fetch(`/api/audio/${id}/classify?${p}`);
   if (!r.ok) throw new Error(`Classify failed (${r.status})`);
   return r.json();
 }
@@ -135,6 +153,20 @@ export function streamUrl(id: string, qs: Record<string, string | number>): stri
 
 export function ravenUrl(id: string, jobId: string | null): string {
   return `/api/audio/${id}/raven${jobId ? `?job_id=${jobId}` : ""}`;
+}
+
+export function segmentsZipUrl(
+  id: string,
+  opts: { jobId?: string | null; verifiedOnly?: boolean; minConf?: number; bpLow?: number; bpHigh?: number } = {},
+): string {
+  const p = new URLSearchParams();
+  if (opts.jobId) p.set("job_id", opts.jobId);
+  if (opts.verifiedOnly) p.set("verified_only", "true");
+  if (opts.minConf !== undefined) p.set("min_conf", String(opts.minConf));
+  if (opts.bpLow !== undefined) p.set("bp_low", String(opts.bpLow));
+  if (opts.bpHigh !== undefined) p.set("bp_high", String(opts.bpHigh));
+  const qs = p.toString();
+  return `/api/audio/${id}/segments.zip${qs ? `?${qs}` : ""}`;
 }
 
 // SSE scan: streams progress + events as the server walks the file.

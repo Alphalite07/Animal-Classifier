@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   uploadWithProgress, openLocal, deleteAudio, fetchSpectrogram, classifyWindow, clipUrl,
+  segmentsZipUrl, fetchBasins,
   scanAudio, cancelJob, setScanJobListener, fmtClock, fmtDur, fmtBytes, PLAIN,
   fetchHealth, fetchContour, verifyEvent, fetchReviews, adaptModel,
   type AudioMeta, type DetectedEvent, type SpectrogramPayload, type ClassifyResult,
-  type AudioHealth, type Contour, type ReviewRec,
+  type AudioHealth, type Contour, type ReviewRec, type BasinSummary,
 } from "../api";
 import SpectrogramCanvas from "../components/SpectrogramCanvas";
 import Minimap from "../components/Minimap";
@@ -64,6 +65,9 @@ export default function ListenDetect({ research, modelPreset }: Props) {
   const [showContour, setShowContour] = useState(false);
   const [reviews, setReviews] = useState<ReviewRec[]>([]);
   const [adaptMsg, setAdaptMsg] = useState("");
+  const [basins, setBasins] = useState<BasinSummary[]>([]);
+  const [basin, setBasin] = useState("");
+  const [exportVerifiedOnly, setExportVerifiedOnly] = useState(false);
 
   const cancelScanRef = useRef<(() => void) | null>(null);
   const cancelUploadRef = useRef<(() => void) | null>(null);
@@ -79,6 +83,12 @@ export default function ListenDetect({ research, modelPreset }: Props) {
   const duration = audio?.duration_s ?? 0;
 
   useEffect(() => { setModelKind(modelPreset === "standard" ? "standard" : "starter"); }, [modelPreset]);
+
+  // v1.2.0: load ocean basin registry for Research mode selector
+  useEffect(() => {
+    if (!research || basins.length > 0) return;
+    fetchBasins().then(setBasins).catch(() => setBasins([]));
+  }, [research, basins.length]);
 
   const effectiveView = useMemo(() => {
     if (!audio) return { start: 0, end: 4 };
@@ -202,7 +212,7 @@ export default function ListenDetect({ research, modelPreset }: Props) {
       // verdict only for tight windows (never judge 29 min as one window)
       const span = effectiveView.end - effectiveView.start;
       if (span <= 60) {
-        classifyWindow(aid, effectiveView.start, Math.min(effectiveView.end, effectiveView.start + 2), modelKind)
+        classifyWindow(aid, effectiveView.start, Math.min(effectiveView.end, effectiveView.start + 2), modelKind, research && basin ? basin : undefined)
           .then((c) => { if (audioIdRef.current === aid) { setResult(c); setResultWindow({ start: effectiveView.start, end: Math.min(effectiveView.end, effectiveView.start + 2) }); } })
           .catch(() => { /* non-fatal */ });
       } else {
@@ -212,7 +222,7 @@ export default function ListenDetect({ research, modelPreset }: Props) {
     if (immediate) { fire(); return; }
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
     debounceRef.current = window.setTimeout(fire, DEBOUNCE_MS);
-  }, [audio, effectiveView, bp, fft, mode, gradcam, research, modelKind]);
+  }, [audio, effectiveView, bp, fft, mode, gradcam, research, modelKind, basin]);
 
   useEffect(() => { loadSpec(); }, [loadSpec]);
 
@@ -418,8 +428,16 @@ export default function ListenDetect({ research, modelPreset }: Props) {
         <select value={modelKind} onChange={(e) => setModelKind(e.target.value)} aria-label="Model">
           <option value="starter">Starter (Fast · CPU)</option>
           <option value="standard">Standard — SmallCNN + Time-Roll</option>
-          <option value="research">Research — OpenWhistle-Wav2Vec2 probe</option>
+          <option value="research">Research — Perch 2.0 / Wav2Vec2</option>
         </select>
+        {research && (
+          <select value={basin} onChange={(e) => setBasin(e.target.value)} aria-label="Ocean Basin">
+            <option value="">All Ocean Basins (unfiltered)</option>
+            {basins.map((b) => (
+              <option key={b.id} value={b.id}>{b.name} ({b.n_species} sp.)</option>
+            ))}
+          </select>
+        )}
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -635,11 +653,30 @@ export default function ListenDetect({ research, modelPreset }: Props) {
                   ? "The model isn't sure about this window, so we won't force a label."
                   : plain?.[1]}
               </p>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button className="ghost-btn" onClick={() => clip && window.open(clip, "_blank")}>Download Visible Clip (.wav)</button>
+                {audio && (events.length > 0 || reviews.some((r) => r.verdict === "confirmed")) && (
+                  <a
+                    className="ghost-btn"
+                    href={segmentsZipUrl(audio.id, {
+                      jobId: scanJobId,
+                      verifiedOnly: research && exportVerifiedOnly,
+                      minConf: 0.55,
+                      bpLow: bp.lo,
+                      bpHigh: bp.hi,
+                    })}
+                    download="delphinus_segments.zip"
+                  >
+                    Export Segments (.zip)
+                  </a>
+                )}
                 <button className="ghost-btn" onClick={() => download("lab_report.html", labHtml(), "text/html")}>Save Summary (.html)</button>
                 {research && (
                   <>
+                    <label className="flex items-center gap-1.5 text-[11px] text-secondary">
+                      <input type="checkbox" checked={exportVerifiedOnly} onChange={(e) => setExportVerifiedOnly(e.target.checked)} />
+                      Verified only
+                    </label>
                     <a className="ghost-btn" href={audio ? `/api/audio/${audio.id}/raven${scanJobId ? `?job_id=${scanJobId}` : ""}` : "#"}
                       download="raven_selection_table.txt">Export Raven Pro (.txt)</a>
                     <a className="ghost-btn" href={audio ? `/api/audio/${audio.id}/raven-verified` : "#"}

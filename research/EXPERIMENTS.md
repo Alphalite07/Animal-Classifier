@@ -18,6 +18,8 @@
 
 | E14 | **Nyquist ablation** RF grouped CV (scripts/science_suite.py) | Real (480 clips) | Bal-acc 0.631 @96k → 0.648 @48k → 0.646 @24k → 0.631 @22.05k | Tonal whistles tolerate decimation; no click claims (binary whistle-vs-noise task). See reports/nyquist_ablation.json |
 | E15 | **Watkins cross-dataset harness** | — | Not run: no local legally-obtained Watkins folder supplied | Ingestion-supported only; harness ready, results never fabricated. See reports/watkins_cross_dataset.json |
+| E16 | **Perch 2.0 ONNX linear probe** (`justinchuby/Perch-onnx`, 1536-d, 5 s @ 32 kHz, CPU) | Real (OpenWhistle, 480 clips, 189 sessions) | **Bal-acc 0.865**, macro-F1 0.865, ECE 0.093, Brier 0.227; leakage gap **−0.21 pp**; McNemar vs RF **p = 6.84×10⁻¹⁹** (139 vs 28); 22.2 ms/clip | **Strong positive** (+21.5 pp over SmallCNN+time-roll, +33.0 pp over Wav2Vec2); confirms bioacoustic transfer learning (van Merriënboer et al. 2025) on dolphin whistles. See `reports/perch_benchmark.json` |
+| E17 | **ONNX Edge Runtime CPU benchmark** (`SmallCNN`, opset 17, batch 1 & 16) | Synthetic tensor benchmark (`reports/onnx_benchmark.json`) | FP32 parity `max_abs_diff=3.81e-06`; **ONNX FP32 1.56× faster (B1) / 1.44× faster (B16)** vs PyTorch FP32 (4.73 MB); **ONNX INT8 3.9× smaller (1.21 MB)** but 0.28× (B1) / 0.51× (B16) on x86 CPU | FP32 ONNX recommended for CPU speed; dynamic INT8 trades x86 ConvInteger latency for 74.5% smaller edge footprint |
 
 Real-data numbers from the literature (for context, NOT this project):
 Frey 2026 Watkins — RF species acc 97% random → 74% tape-grouped (bal-acc

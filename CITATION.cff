@@ -11,8 +11,8 @@ keywords:
   - dolphin vocalizations
   - leakage-proof evaluation
 repository-code: "https://github.com/Alphalite07/Animal-Classifier"
-date-released: 2026-12-13
-version: 1.1.0
+date-released: 2026-12-18
+version: 1.2.0
 abstract: >-
   Research platform for dolphin call-type classification and acoustic
   similarity search with session-grouped (leakage-proof) evaluation,

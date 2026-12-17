@@ -18,6 +18,8 @@ export default function Benchmarks() {
 
   const real = data.real_benchmark ?? {};
   const fb = data.foundation_benchmark ?? {};
+  const perch = data.perch_benchmark ?? {};
+  const onnxBench = data.onnx_benchmark ?? {};
   const ab = data.real_cnn_ablation ?? {};
   const nyq = data.nyquist_ablation ?? {};
   const ld = data.leakage_diagnostic_simulated ?? {};
@@ -28,6 +30,15 @@ export default function Benchmarks() {
       const out: any[] = [];
       const rep = real.rf_grouped_oof;
       if (rep) out.push(["RandomForest", rep.balanced_accuracy, rep.macro_f1, rep.ece, rep.brier_score, ""]);
+      if (perch.status === "ok") {
+        const r = perch.grouped_oof, mc = perch.mcnemar_vs_rf ?? {};
+        const pStr = typeof mc.p_value === "number" ? (mc.p_value < 1e-4 ? mc.p_value.toExponential(2) : mc.p_value.toFixed(4)) : "—";
+        out.push([
+          `Perch 2.0 ONNX probe (${perch.emb_dim ?? 1536}-dim)`,
+          r.balanced_accuracy, r.macro_f1, r.ece, r.brier_score,
+          `McNemar p = ${pStr} · gap ${((perch.leakage_gap_bal_acc ?? 0) * 100).toFixed(2)} pp · ${((perch.latency_per_clip_s ?? 0) * 1000).toFixed(1)} ms/clip`,
+        ]);
+      }
       if (fb.status === "ok") {
         const r = fb.grouped_oof, mc = fb.mcnemar_vs_rf ?? {};
         out.push([`Foundation probe (${fb.model_id})`, r.balanced_accuracy, r.macro_f1, r.ece, r.brier_score,
@@ -45,7 +56,7 @@ export default function Benchmarks() {
       if (r) out.push([name, r.balanced_accuracy, r.macro_f1, r.ece, r.brier_score, "pipeline validation only"]);
     }
     return out;
-  }, [bench, data, real, fb, ab]);
+  }, [bench, data, real, fb, perch, ab]);
 
   // best per column: max for bal-acc (1) & macro-F1 (2); min for ECE (3) & Brier (4) — lower is better
   const best = [1, 2, 3, 4].map((j) => {
@@ -110,6 +121,56 @@ export default function Benchmarks() {
             </tbody>
           </table>
           <p className="note mt-2">{nyq.note}</p>
+        </div>
+      )}
+
+      {bench === "real" && onnxBench.batches && (
+        <div className="mt-6">
+          <h2 className="label-caps">ONNX Edge Runtime — real CPU speed benchmark (SmallCNN)</h2>
+          <table className="bench mt-2">
+            <thead>
+              <tr>
+                <th>Runtime</th>
+                <th className="text-right">Size (MB)</th>
+                <th className="text-right">Batch 1 (ms/win)</th>
+                <th className="text-right">Batch 16 (ms/win)</th>
+                <th className="text-right">Speedup (B1 / B16)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>PyTorch FP32 (CPU)</td>
+                <td className="text-right mono text-secondary">{onnxBench.model_size_mb?.pytorch_fp32?.toFixed(2) ?? "—"}</td>
+                <td className="text-right mono text-secondary">{onnxBench.batches.batch_1?.pytorch_fp32?.ms_per_window?.toFixed(2) ?? "—"}</td>
+                <td className="text-right mono text-secondary">{onnxBench.batches.batch_16?.pytorch_fp32?.ms_per_window?.toFixed(2) ?? "—"}</td>
+                <td className="text-right mono text-muted">1.00× / 1.00×</td>
+              </tr>
+              <tr>
+                <td>ONNX FP32 (CPU · zero-PyTorch)</td>
+                <td className="text-right mono text-secondary">{onnxBench.model_size_mb?.onnx_fp32?.toFixed(2) ?? "—"}</td>
+                <td className="text-right mono font-semibold text-ink">{onnxBench.batches.batch_1?.onnx_fp32?.ms_per_window?.toFixed(2) ?? "—"}</td>
+                <td className="text-right mono font-semibold text-ink">{onnxBench.batches.batch_16?.onnx_fp32?.ms_per_window?.toFixed(2) ?? "—"}</td>
+                <td className="text-right mono font-semibold text-ink">
+                  {onnxBench.batches.batch_1?.onnx_fp32?.speedup_vs_pytorch?.toFixed(2) ?? "—"}× / {onnxBench.batches.batch_16?.onnx_fp32?.speedup_vs_pytorch?.toFixed(2) ?? "—"}×
+                </td>
+              </tr>
+              {onnxBench.batches.batch_1?.onnx_int8 && (
+                <tr>
+                  <td>ONNX INT8 dynamic (CPU)</td>
+                  <td className="text-right mono font-semibold text-ink">{onnxBench.model_size_mb?.onnx_int8?.toFixed(2) ?? "—"}</td>
+                  <td className="text-right mono text-secondary">{onnxBench.batches.batch_1?.onnx_int8?.ms_per_window?.toFixed(2) ?? "—"}</td>
+                  <td className="text-right mono text-secondary">{onnxBench.batches.batch_16?.onnx_int8?.ms_per_window?.toFixed(2) ?? "—"}</td>
+                  <td className="text-right mono text-secondary">
+                    {onnxBench.batches.batch_1?.onnx_int8?.speedup_vs_pytorch?.toFixed(2) ?? "—"}× / {onnxBench.batches.batch_16?.onnx_int8?.speedup_vs_pytorch?.toFixed(2) ?? "—"}×
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+          <p className="note mt-2">
+            FP32 parity max_abs_diff = <span className="mono">{onnxBench.fp32_max_abs_diff?.toExponential(2) ?? "—"}</span> ·
+            INT8 cuts model size 3.9× (4.73 → 1.21 MB) for flash-constrained edge nodes; FP32 is fastest on desktop x86 CPU.
+          </p>
         </div>
       )}
 

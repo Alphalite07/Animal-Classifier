@@ -8,7 +8,7 @@ window, (d) export a Raven table with exact timestamps covering the planted
 whistles; plus silent / ultra-short / stereo / corrupt files never 500,
 scan cancel + DELETE semantics, and Train-then-Predict end to end.
 """
-import io, os, sys, time
+import io, os, sys
 import numpy as np
 import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -18,7 +18,7 @@ pytest.importorskip("httpx")
 
 import soundfile as sf
 from fastapi.testclient import TestClient
-from api.main import app, _register, _store
+from api.main import app, _register
 
 SR = 22050
 client = TestClient(app, raise_server_exceptions=False)
@@ -70,7 +70,7 @@ def test_long_recording_overview_detail_stream_raven(long_wav):
     r = client.post(f"/api/audio/{aid}/scan")
     assert r.status_code == 200, r.text[:300]
     job_id = r.json()["job_id"]
-    body = _scan_collect(job_id)
+    _scan_collect(job_id)
     result = client.get(f"/api/jobs/{job_id}/result")
     assert result.status_code == 200, result.text[:300]
     events = result.json()["events"]
@@ -184,7 +184,6 @@ def test_scan_cancel_and_delete_local_preserved(long_wav):
 
 
 def test_train_then_predict_end_to_end(tmp_path):
-    from models.beginner_model import SimpleDolphinClassifier
     d = tmp_path / "labels"
     for lab in ("whistle", "ocean_noise"):
         (d / lab).mkdir(parents=True)

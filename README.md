@@ -1,10 +1,10 @@
 # Dolphin Acoustic Intelligence
 
 [![CI](https://github.com/Alphalite07/Animal-Classifier/actions/workflows/ci.yml/badge.svg)](https://github.com/Alphalite07/Animal-Classifier/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.1.0-blue)
+![Version](https://img.shields.io/badge/version-1.2.0-blue)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
-![Tests](https://img.shields.io/badge/tests-49%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-58%20passing-brightgreen)
 
 Research platform for dolphin call-type classification, acoustic similarity
 search, and **leakage-proof evaluation** (session-grouped CV), grounded in
@@ -41,17 +41,29 @@ native, whistle vs noise, session-grouped 5-fold CV:
 
 | Model | Balanced acc. | Macro F1 | ECE |
 |---|---|---|---|
+| **Perch 2.0 ONNX probe (1536-dim, 32 kHz)** | **0.865** | **0.865** | **0.093** |
+| SmallCNN + time-roll | 0.650 | 0.635 | 0.050 |
 | RandomForest | 0.633 | 0.633 | 0.030 |
-| Leakage gap (random − grouped) | **+2.99 pp** | — | — |
-| Foundation probe (OpenWhistle-Wav2Vec2.0-10pct, 94.4M) | 0.535 | 0.535 | 0.315 |
-| SmallCNN log-mel | 0.613 | 0.612 | 0.107 |
-| SmallCNN + time-roll | **0.650** | 0.635 | 0.050 |
+| Leakage gap (random − grouped, RF) | **+2.99 pp** | — | — |
+| Leakage gap (random − grouped, Perch 2.0) | **−0.21 pp** | — | — |
 | SmallCNN PCEN | 0.615 | 0.609 | 0.074 |
+| SmallCNN log-mel | 0.613 | 0.612 | 0.107 |
+| Foundation probe (OpenWhistle-Wav2Vec2.0-10pct, 94.4M) | 0.535 | 0.535 | 0.315 |
 
-McNemar foundation-vs-RF: p = 0.0022 (RF significantly better on this subset).
+McNemar Perch 2.0 vs RF: **p = 6.84×10⁻¹⁹** (Perch 2.0 significantly better, 139 vs 28 discordant clips, 22.2 ms/clip CPU). McNemar Wav2Vec2 vs RF: p = 0.0022 (RF significantly better on this subset).
 Time-roll **helps on real audio**, reversing its synthetic failure — see
 [research/EXPERIMENTS.md](research/EXPERIMENTS.md). **Simulated** results are
 reported separately in RESULTS_TABLE.md and validate the pipeline only.
+
+### ONNX Edge Runtime CPU Benchmark (`reports/onnx_benchmark.json`)
+
+`SmallCNN` exports to ONNX (`opset=17`, FP32 parity `max_abs_diff = 3.81e-06`) and runs with **zero PyTorch dependency** via `models/onnx_runtime.py`:
+
+| Runtime | Model size | Batch 1 | Batch 16 | Speedup (B1 / B16) |
+|---|---:|---:|---:|---:|
+| PyTorch FP32 (CPU) | 4.74 MB | 2.78 ms/win | 0.71 ms/win | 1.00× / 1.00× |
+| **ONNX FP32 (CPU · zero-PyTorch)** | 4.73 MB | **1.78 ms/win** | **0.49 ms/win** | **1.56× / 1.44×** |
+| ONNX INT8 dynamic (CPU) | **1.21 MB** | 9.77 ms/win | 1.39 ms/win | 0.28× / 0.51× |
 
 ## Quickstart
 
@@ -60,18 +72,18 @@ pip install -r requirements.txt
 cd web && npm ci && npm run build && cd ..   # React UI -> web/dist
 python run.py                                # app at http://localhost:8000 (Simple mode by default)
 python run.py --open                         # optional: also open your browser
-python -m pytest -q                          # 49 tests
+python -m pytest -q                          # 58 tests
 ```
 
-**Docker** (v1.1.0): `docker build -t delphinus:1.1.0 .` then
-`docker run -p 8000:8000 delphinus:1.1.0`.
+**Docker** (v1.2.0): `docker build -t delphinus:1.2.0 .` then
+`docker run -p 8000:8000 delphinus:1.2.0`.
 
 New to this? **[GETTING_STARTED.md](GETTING_STARTED.md)** explains the model in
 3 steps (see also the in-app **Train Model** wizard). The `Research` toggle in
 the top bar reveals the full DSP strip, exact telemetry, Grad-CAM, and Raven
 Pro export — every metric from `research/` is unchanged.
 
-### Full-timeline workbench (v1.1.0)
+### Full-timeline workbench (v1.2.0)
 
 Recordings open on the **whole timeline** (Fit All), never trapped in a
 4-second window — 500 MB+ files stream from disk without loading into memory.
@@ -84,6 +96,12 @@ spectrogram playheads. Keyboard: **Space** play/pause · **←/→** pan ·
 **+/−** zoom · **0** fit all · **[/]** prev/next dolphin call · **?**
 shortcuts popover. Uploads show byte-level progress with Cancel; scans can
 be cancelled mid-run.
+
+**v1.2.0 additions (BirdNET-Analyzer parity for marine bioacoustics):**
+- **Bulk Segment Slicer** (`scripts/extract_segments.py` + `GET /api/audio/{id}/segments.zip`): low-RAM streaming clip extraction from `.jsonl`, `.csv`, or Raven Pro `.txt` tables into confidence-prefixed `.wav` folders + `segments_manifest.csv`, plus one-click **`Export Segments (.zip)`** in the web workbench.
+- **ONNX Edge Runtime** (`scripts/export_onnx.py` + `models/onnx_runtime.py`): zero-PyTorch CPU inference (`--runtime auto|onnx|torch` in `batch_scan.py`, active runtime in `/api/health`) delivering **1.56× (B1) / 1.44× (B16)** FP32 speedup and **3.9× smaller** INT8 edge checkpoints.
+- **Perch 2.0 ONNX + Multi-Species Cetacean Backbones** (`models/perch_onnx.py`, `models/multispecies.py`, `scripts/benchmark_perch.py`): 1536-dim bioacoustic embeddings reaching **0.865** grouped balanced accuracy on OpenWhistle (`−0.21 pp` leakage gap), plus optional `google/multispecies-whale` adapter.
+- **Ocean-Basin & Seasonal Prior Filter** (`evaluation/ocean_filter.py`, `data/cetacean_basins.json`): IUCN/OBIS/NOAA-grounded registry of 13 cetacean species across 7 ocean basins (`--basin` / `--lat --lon --month` in `batch_scan.py`, Research Mode **Ocean Basin** selector).
 
 **v1.1.0 additions:** Audio Health & DC removal (SNR, clipping, flatness,
 Nyquist warnings before any verdict); Whistle Contours (tonal-ridge tracking

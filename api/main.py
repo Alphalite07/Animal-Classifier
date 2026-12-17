@@ -13,7 +13,7 @@ Design rule: a 2 GB recording must never be fully in RAM.
   0.25x time-expansion, optional bandpass) so playback never traps the user
   in a 4-second clip and never downloads the whole file.
 
-Run:  uvicorn api.main:app --port 8000     (or: python run.py — v1.1.0)
+Run:  uvicorn api.main:app --port 8000     (or: python run.py — v1.2.0)
 The compiled React bundle (web/dist) is mounted at "/" when present, so a
 single process serves API + UI with no CORS. Legacy /search + /health stay.
 """
@@ -37,7 +37,7 @@ from models.beginner_model import SimpleDolphinClassifier, PRESETS
 from preprocessing.audio import preprocess
 from search_engine.index import AcousticIndex
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 PUBLIC_DEMO = os.environ.get("DELPHINUS_PUBLIC_DEMO", "").lower() in ("1", "true", "yes")
 OPEN_LOCAL_ALLOWED = not PUBLIC_DEMO and os.environ.get("DELPHINUS_ALLOW_OPEN_LOCAL", "1") not in ("0", "false", "no")
 WEIGHTS_PROVENANCE = "checkpoints/small_cnn.pt (SmallCNN+time-roll, OpenWhistle grouped CV 0.650) — see reports/real_cnn_ablation.json"
@@ -250,19 +250,66 @@ def health():
 
 @app.get("/api/health")
 def api_health():
-    """Expanded health (Pillar 7): version, weights provenance, mode flags."""
+    """Expanded health (v1.2.0): version, active runtime, weights provenance, backbones, basins."""
+    from models.onnx_runtime import onnx_available
+    from models.multispecies import list_backbones
+
+    ort_clf = _load_onnx()
     cnn = _load_cnn()
+    runtime = "onnx-cpu" if ort_clf is not None else ("torch-cpu" if cnn is not None else "sklearn")
     refs = 0
     try:
         refs = len(_load_references().get("references", []))
     except Exception:
         refs = 0
+    basins_count = 0
+    try:
+        basins_count = len(_get_basin_filter().list_basins())
+    except Exception:
+        basins_count = 0
     return {"status": "ok", "version": VERSION, "classes": CLASSES, "presets": list(PRESETS),
+            "runtime": runtime, "onnx_available": onnx_available(),
             "public_demo": PUBLIC_DEMO, "open_local_allowed": OPEN_LOCAL_ALLOWED,
-            "weights": {"cnn_loaded": cnn is not None, "provenance": WEIGHTS_PROVENANCE,
+            "weights": {"cnn_loaded": cnn is not None, "onnx_loaded": ort_clf is not None,
+                        "provenance": WEIGHTS_PROVENANCE,
                         "checkpoint": "checkpoints/small_cnn.pt"},
+            "backbones": list_backbones(), "basins_count": basins_count,
             "references_count": refs, "uploads_in_store": len(_store),
             "active_jobs": sum(1 for j in _jobs.values() if j.get("status") == "running")}
+
+
+_BASIN_FILTER = None
+
+
+def _get_basin_filter():
+    global _BASIN_FILTER
+    if _BASIN_FILTER is None:
+        from evaluation.ocean_filter import OceanBasinFilter
+        _BASIN_FILTER = OceanBasinFilter()
+    return _BASIN_FILTER
+
+
+@app.get("/api/basins")
+def list_basins():
+    """Curated ocean-basin cetacean registry (IUCN/OBIS/NOAA)."""
+    bf = _get_basin_filter()
+    return {"basins": bf.list_basins()}
+
+
+@app.get("/api/basins/priors")
+def basin_priors(
+    basin: str | None = None,
+    lat: float | None = None,
+    lon: float | None = None,
+    month: int | None = None,
+    mode: str = "soft",
+):
+    """Species presence priors for a given ocean basin or (lat, lon) + optional month."""
+    bf = _get_basin_filter()
+    try:
+        return bf.species_priors(basin=basin, lat=lat, lon=lon, month=month, mode=mode)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
 
 
 @app.get("/api/presets")
@@ -643,6 +690,23 @@ def spectrogram(audio_id: str, start: float = 0.0, end: float | None = None,
 
 _CNN = None
 _CNN_TRIED = False
+_ONNX = None
+_ONNX_TRIED = False
+
+
+def _load_onnx():
+    global _ONNX, _ONNX_TRIED
+    if _ONNX_TRIED:
+        return _ONNX
+    _ONNX_TRIED = True
+    try:
+        from models.onnx_runtime import OnnxAcousticClassifier, find_default_onnx, onnx_available
+        p = find_default_onnx(ROOT)
+        if onnx_available() and p:
+            _ONNX = OnnxAcousticClassifier(p)
+    except Exception:
+        _ONNX = None
+    return _ONNX
 
 
 def _load_cnn():
@@ -729,34 +793,66 @@ def clip(audio_id: str, start: float = 0.0, end: float = 4.0,
 
 @app.api_route("/api/audio/{audio_id}/classify", methods=["GET", "POST"])
 def classify_window(audio_id: str, start: float = 0.0, end: float = 2.0,
-                    model: str = "starter"):
+                    model: str = "starter", basin: str | None = None,
+                    lat: float | None = None, lon: float | None = None,
+                    month: int | None = None, basin_mode: str = "soft"):
     rec = _entry(audio_id)
+    basin_info = None
+    if basin or (lat is not None and lon is not None):
+        try:
+            basin_info = _get_basin_filter().species_priors(
+                basin=basin, lat=lat, lon=lon, month=month, mode=basin_mode
+            )
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
     y = _to_analysis(_read_window(rec, start, end), rec["sample_rate"])
     if len(y) < int(0.25 * SR):
         y = np.pad(y, (0, int(0.25 * SR) - len(y)))
     y = preprocess(y, SR)
+    out = None
     if model == "standard":
-        cnn = _load_cnn()
-        if cnn is not None:
+        ort_clf = _load_onnx()
+        if ort_clf is not None:
             try:
-                import torch
-                lm = log_mel(y, SR)
-                with torch.no_grad():
-                    logits, _ = cnn(torch.tensor(lm[None]))
-                    probs = torch.softmax(logits, 1).numpy()[0]
+                probs = ort_clf.predict_proba_logmel(log_mel(y, SR))[0]
                 best = int(np.argmax(probs)); conf = float(probs[best])
-                return {"label": CLASSES[best], "confidence": conf,
-                        "probs": {c: float(probs[i]) for i, c in enumerate(CLASSES)},
-                        "model": "SmallCNN + Time-Roll", "abstained": conf < 0.55}
+                out = {"label": CLASSES[best], "confidence": conf,
+                       "probs": {c: float(probs[i]) for i, c in enumerate(CLASSES)},
+                       "model": "SmallCNN + Time-Roll (ONNX CPU)", "runtime": "onnx-cpu",
+                       "abstained": conf < 0.55}
             except Exception:
-                pass
-    clf = _get_starter()
-    label, conf, stats = clf._predict_window(y)
-    probs = clf._clf.predict_proba([feature_vector(y, SR)])[0]
-    return {"label": label, "confidence": conf, "peak_freq_hz": float(stats["peak_freq_hz"]),
-            "bandwidth_hz": float(stats["bandwidth_mean"]),
-            "probs": {c: float(probs[i]) for i, c in enumerate(clf.classes_)},
-            "model": "Starter (Random Forest)", "abstained": conf < 0.55}
+                out = None
+        if out is None:
+            cnn = _load_cnn()
+            if cnn is not None:
+                try:
+                    import torch
+                    lm = log_mel(y, SR)
+                    with torch.no_grad():
+                        logits, _ = cnn(torch.tensor(lm[None]))
+                        probs = torch.softmax(logits, 1).numpy()[0]
+                    best = int(np.argmax(probs)); conf = float(probs[best])
+                    out = {"label": CLASSES[best], "confidence": conf,
+                           "probs": {c: float(probs[i]) for i, c in enumerate(CLASSES)},
+                           "model": "SmallCNN + Time-Roll", "runtime": "torch-cpu",
+                           "abstained": conf < 0.55}
+                except Exception:
+                    out = None
+    if out is None:
+        clf = _get_starter()
+        label, conf, stats = clf._predict_window(y)
+        probs = clf._clf.predict_proba([feature_vector(y, SR)])[0]
+        out = {"label": label, "confidence": conf, "peak_freq_hz": float(stats["peak_freq_hz"]),
+               "bandwidth_hz": float(stats["bandwidth_mean"]),
+               "probs": {c: float(probs[i]) for i, c in enumerate(clf.classes_)},
+               "model": "Starter (Random Forest)", "runtime": "sklearn",
+               "abstained": conf < 0.55}
+    if basin_info is not None:
+        filt = _get_basin_filter().filter_probabilities(
+            out["probs"], basin=basin, lat=lat, lon=lon, month=month, mode=basin_mode
+        )
+        out["basin_filter"] = filt
+    return out
 
 
 @app.get("/api/samples/{kind}")
@@ -1044,11 +1140,133 @@ def audacity_export(audio_id: str, job_id: str | None = None, verified_only: boo
                              headers={"Content-Disposition": 'attachment; filename="audacity_labels.txt"'})
 
 
+@app.get("/api/audio/{audio_id}/segments.zip")
+def segments_zip_export(
+    audio_id: str,
+    job_id: str | None = None,
+    verified_only: bool = False,
+    min_conf: float = 0.55,
+    pad: float = 0.5,
+    max_clips: int = 100,
+    bp_low: float | None = None,
+    bp_high: float | None = None,
+):
+    """Stream detected (or HITL-verified) call windows into a ready-to-listen .zip archive."""
+    import csv as _csv
+    import hashlib as _hashlib
+    import zipfile as _zipfile
+    from preprocessing.audio_health import analyze_audio_health
+    from scripts.extract_segments import MANIFEST_FIELDS, sanitize_token
+
+    rec = _entry(audio_id)
+    _validate_bp(bp_low, bp_high)
+    if pad < 0 or pad > 10.0:
+        raise HTTPException(400, "pad must be in [0, 10.0]")
+    if not (0.0 <= min_conf <= 1.0):
+        raise HTTPException(400, "min_conf must be in [0.0, 1.0]")
+
+    cap = min(max(1, int(max_clips)), 25 if PUBLIC_DEMO else 500)
+    max_clip_dur = 15.0 if PUBLIC_DEMO else 60.0
+
+    events: list[dict] | None = None
+    if verified_only:
+        events = [
+            {
+                "start_s": float(r["start_s"]),
+                "end_s": float(r.get("end_s") or (float(r["start_s"]) + 2.0)),
+                "label": str(r.get("label") or "whistle"),
+                "confidence": 1.0,
+            }
+            for r in _load_reviews(audio_id)
+            if r.get("verdict") == "confirmed" and r.get("start_s") is not None
+        ]
+    elif job_id and job_id in _jobs and _jobs[job_id].get("result") is not None:
+        res = _jobs[job_id]["result"]
+        raw_ev = res.get("events") if isinstance(res, dict) else res
+        events = list(raw_ev or [])
+
+    if events is None:
+        raise HTTPException(404, "no finished scan for this audio — POST /scan first (pass ?job_id=...)")
+
+    filtered = []
+    for ev in events:
+        conf = float(ev.get("confidence", ev.get("confidence_pct", 0) / 100.0))
+        if conf >= min_conf and float(ev["end_s"]) > float(ev["start_s"]):
+            filtered.append({
+                "start_s": float(ev["start_s"]),
+                "end_s": float(ev["end_s"]),
+                "label": str(ev.get("label") or ev.get("what") or "unknown"),
+                "confidence": conf,
+            })
+    filtered.sort(key=lambda e: (-e["confidence"], e["start_s"]))
+    selected = filtered[:cap]
+    if not selected:
+        raise HTTPException(404, "no matching detections to export for the requested filter")
+
+    dur = rec["duration_s"] or 0.0
+    sr = rec["sample_rate"]
+    safe_stem = sanitize_token(os.path.splitext(rec.get("display_name") or rec["name"])[0], "audio")
+
+    zbuf = io.BytesIO()
+    manifest_rows: list[dict] = []
+    used_arcnames: set[str] = set()
+    with _zipfile.ZipFile(zbuf, "w", compression=_zipfile.ZIP_DEFLATED) as zf:
+        for ev in selected:
+            p_start = max(0.0, ev["start_s"] - pad)
+            p_end = min(dur, ev["end_s"] + pad, p_start + max_clip_dur)
+            y = _read_window(rec, p_start, p_end)
+            if len(y) == 0:
+                continue
+            y = _bandpass(y, sr, bp_low, bp_high)
+            wav_raw = _wav_bytes(y, sr, fade_ms=2.0)
+            md5 = _hashlib.md5(wav_raw).hexdigest()
+            safe_label = sanitize_token(ev["label"], "unknown")
+            base = f"{ev['confidence']:.3f}_{safe_stem}_{ev['start_s']:.1f}s"
+            arcname = f"{safe_label}/{base}.wav"
+            idx = 1
+            while arcname in used_arcnames:
+                arcname = f"{safe_label}/{base}_{idx}.wav"
+                idx += 1
+            used_arcnames.add(arcname)
+            zf.writestr(arcname, wav_raw)
+            snr_db = analyze_audio_health(y, sr)["snr_db"]
+            manifest_rows.append({
+                "output_file": arcname,
+                "source_file": rec.get("display_name") or rec["name"],
+                "label": ev["label"],
+                "start_s": round(ev["start_s"], 3),
+                "end_s": round(ev["end_s"], 3),
+                "padded_start_s": round(p_start, 3),
+                "padded_end_s": round(p_end, 3),
+                "duration_s": round(len(y) / sr, 3),
+                "confidence": round(ev["confidence"], 4),
+                "snr_db": round(float(snr_db), 2),
+                "sample_rate": int(sr),
+                "md5": md5,
+            })
+
+        mbuf = io.StringIO()
+        writer = _csv.DictWriter(mbuf, fieldnames=MANIFEST_FIELDS)
+        writer.writeheader()
+        writer.writerows(manifest_rows)
+        zf.writestr("segments_manifest.csv", mbuf.getvalue().encode("utf-8"))
+
+    return Response(
+        zbuf.getvalue(),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": 'attachment; filename="delphinus_segments.zip"',
+            "X-Segments-Count": str(len(manifest_rows)),
+        },
+    )
+
+
 @app.get("/api/benchmarks")
 def benchmarks():
     """Real OpenWhistle + synthetic metrics, straight from reports/ (unchanged)."""
     out = {}
-    for slug in ("real_benchmark", "foundation_benchmark", "real_cnn_ablation", "nyquist_ablation",
+    for slug in ("real_benchmark", "foundation_benchmark", "perch_benchmark", "onnx_benchmark",
+                 "real_cnn_ablation", "nyquist_ablation",
                  "leakage_diagnostic_simulated", "sklearn_baseline_report", "small_cnn_test_report"):
         p = os.path.join(ROOT, "reports", f"{slug}.json")
         if os.path.exists(p):

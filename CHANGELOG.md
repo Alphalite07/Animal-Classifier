@@ -4,6 +4,31 @@ All notable changes to DELPHINUS are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] — 2026-12-18
+
+BirdNET-Analyzer feature parity for marine bioacoustics: streaming Bulk Segment Slicer, zero-PyTorch ONNX Edge Runtime, Google Perch 2.0 ONNX bioacoustic backbone, multi-species cetacean interface, and ocean-basin/seasonal geographic prior filtering.
+
+### Added
+
+- **Bulk Segment Slicer (Pillar 1)**:
+  - `scripts/extract_segments.py` — low-RAM streaming clip extractor (BirdNET `segments.py` equivalent) reading `.jsonl` (`batch_scan.py`), `.csv`, or Raven Pro `.txt` tables via `soundfile.SoundFile.seek` + `read`, writing confidence-prefixed `<label>/<conf>_<stem>_<start>s.wav` clips and `segments_manifest.csv` (timestamps, confidence, SNR, MD5) with padding, bandpass, time-expansion, verified-only filtering, and corrupt-file skipping.
+  - `GET /api/audio/{id}/segments.zip` + one-click **`Export Segments (.zip)`** button in the workbench (with `Verified only` toggle in Research Mode and safe caps under `DELPHINUS_PUBLIC_DEMO=1`).
+- **ONNX Export & Zero-PyTorch Edge Runtime (Pillar 2)**:
+  - `scripts/export_onnx.py` — exports `SmallCNN` to ONNX (`opset=17`, dynamic batch/time axes) with automated FP32 parity assertion (`max_abs_diff = 3.81e-06 < 1e-4`), optional dynamic INT8 quantization (`--quantize int8`), `.meta.json` SHA-256 provenance, and real CPU benchmarking (`reports/onnx_benchmark.json`).
+  - `models/onnx_runtime.py` — `OnnxAcousticClassifier` using only `numpy` + `onnxruntime` (zero PyTorch dependency).
+  - Measured CPU speed (SmallCNN): **ONNX FP32 is 1.56× faster at batch 1 (`1.78 ms/win` vs `2.78 ms/win`) and 1.44× faster at batch 16 (`0.49 ms/win` vs `0.71 ms/win`)** than PyTorch FP32; **ONNX INT8 cuts model size 3.9× (`4.73 MB → 1.21 MB`)** while running slower on desktop x86 CPU without VNNI (`9.77 ms/win` B1, `1.39 ms/win` B16 — logged honestly).
+  - Wired `--runtime auto|onnx|torch` into `scripts/batch_scan.py` and exposed active `runtime` (`onnx-cpu` / `torch-cpu` / `sklearn`) in `GET /api/health`.
+- **Multi-Species Cetacean Backbone + Ocean-Basin Prior Filter (Pillar 3)**:
+  - `models/perch_onnx.py` + `scripts/benchmark_perch.py` — pure-ONNX Google Perch 2.0 (`justinchuby/Perch-onnx`, 5 s @ 32 kHz, 1536-dim embeddings, lazy download to `~/.cache/delphinus/models/`). Real OpenWhistle 5-fold session-grouped CV reaches **0.865 balanced accuracy**, **0.865 macro-F1**, **0.093 ECE**, **0.227 Brier**, **−0.21 pp leakage gap**, McNemar **p = 6.84×10⁻¹⁹** vs RF (`22.2 ms/clip` CPU).
+  - `models/multispecies.py` — unified `CetaceanBackbone` interface (`OpenWhistleBinaryBackbone`, `Perch2OnnxProbeBackbone`, `GoogleMultispeciesWhaleBackbone`, `CustomMultispeciesBackbone`).
+  - `data/cetacean_basins.json` + `evaluation/ocean_filter.py` — IUCN/OBIS/NOAA-grounded registry of 13 cetacean species across 7 ocean basins with seasonal presence (`year_round`/`summer`/`winter`/`migratory`), soft weighting / hard masking (always preserving `raw_probs`), `--basin`/`--lat`/`--lon`/`--month` in `scripts/batch_scan.py`, `GET /api/basins`, `GET /api/basins/priors`, and an unobtrusive **Ocean Basin / Region** selector in Research Mode.
+- **References & Metadata Sync (Pillar 4)**:
+  - Added 4 verified citations (`vanmerrienboer2025`, `kahl2021`, `harvey2024whale`, `onnxruntime2021`) — **53 verified citations** synced across `research/references.json`, `references.bib`, `REFERENCES.md`, and `PAPER_DATABASE.md`.
+
+### Changed
+
+- Version bumped consistently to `1.2.0` across `api/main.py`, `run.py`, `web/package.json`, `Dockerfile`, `CITATION.cff`, `.zenodo.json`, `MODEL_CARD.md`, and `README.md`.
+
 ## [1.1.0] — 2026-12-13
 
 Publication-grade upgrade: audio-health diagnostics, whistle contours,

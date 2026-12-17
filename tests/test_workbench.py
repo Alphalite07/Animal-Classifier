@@ -48,7 +48,6 @@ def test_display_spectrogram_modes_and_range():
 
 
 def test_segment_events_merges_and_short_clip():
-    win = 2.0 * SR
     y = np.concatenate([_tone(dur=5.0)])  # 5 s: above single window
 
     def always_whistle(w):

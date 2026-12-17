@@ -4,7 +4,6 @@ Covers: canonical schema (research/references.json), DOI/arXiv/URL formats,
 registry/generated-artifact sync (references.bib, REFERENCES.md,
 PAPER_DATABASE.md), CITATION.cff validity, and the /api/references endpoints.
 """
-import json
 import os
 import re
 import sys
@@ -17,7 +16,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "scripts"))
 
 from sync_references import (  # noqa: E402
-    REGISTRY, generate, load_registry, validate_registry,
+    generate, load_registry, validate_registry,
 )
 
 DOI_RE = re.compile(r"^10\.\d{4,9}/[^\s]+$")
