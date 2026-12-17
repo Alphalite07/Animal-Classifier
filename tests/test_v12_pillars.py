@@ -287,7 +287,7 @@ def test_ocean_basin_filter_and_api_validation():
     # API endpoints & invalid-basin 400 validation
     c = TestClient(app)
     h = c.get("/api/health").json()
-    assert h["version"] == "1.2.0"
+    assert h["version"] == "2.0.0"
     assert h["runtime"] in ("onnx-cpu", "torch-cpu", "sklearn")
     assert h["basins_count"] == 7
     assert h["references_count"] >= 53

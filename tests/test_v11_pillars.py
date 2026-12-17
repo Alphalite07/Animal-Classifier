@@ -59,7 +59,7 @@ def client_and_audio(tmp_path_factory):
 def test_api_health_expanded(client_and_audio):
     c, _ = client_and_audio
     h = c.get("/api/health").json()
-    assert h["status"] == "ok" and h["version"] == "1.2.0"
+    assert h["status"] == "ok" and h["version"] == "2.0.0"
     assert "weights" in h and "provenance" in h["weights"]
     assert "public_demo" in h and "open_local_allowed" in h
 
