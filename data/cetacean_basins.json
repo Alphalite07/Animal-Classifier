@@ -1,0 +1,183 @@
+{
+  "version": "1.2.0",
+  "description": "Curated ocean-basin and seasonal cetacean presence registry for geographic prior filtering (BirdNET GPS+week equivalent for marine PAM).",
+  "sources": [
+    "IUCN Red List of Threatened Species (Cetacea spatial range assessments, https://www.iucnredlist.org/)",
+    "OBIS — Ocean Biodiversity Information System (https://obis.org/)",
+    "NOAA Fisheries Marine Mammal Stock Assessment Reports (https://www.fisheries.noaa.gov/national/marine-mammal-protection/marine-mammal-stock-assessments)"
+  ],
+  "species": {
+    "Tursiops truncatus": {
+      "common_name": "Common Bottlenose Dolphin",
+      "aliases": ["bottlenose_dolphin", "tursiops_truncatus", "bottlenose"]
+    },
+    "Delphinus delphis": {
+      "common_name": "Short-beaked Common Dolphin",
+      "aliases": ["common_dolphin", "delphinus_delphis"]
+    },
+    "Stenella coeruleoalba": {
+      "common_name": "Striped Dolphin",
+      "aliases": ["striped_dolphin", "stenella_coeruleoalba"]
+    },
+    "Stenella longirostris": {
+      "common_name": "Spinner Dolphin",
+      "aliases": ["spinner_dolphin", "stenella_longirostris"]
+    },
+    "Orcinus orca": {
+      "common_name": "Killer Whale (Orca)",
+      "aliases": ["killer_whale", "orca", "orcinus_orca"]
+    },
+    "Grampus griseus": {
+      "common_name": "Risso's Dolphin",
+      "aliases": ["rissos_dolphin", "grampus_griseus"]
+    },
+    "Globicephala melas": {
+      "common_name": "Long-finned Pilot Whale",
+      "aliases": ["pilot_whale", "long_finned_pilot_whale", "globicephala_melas"]
+    },
+    "Pseudorca crassidens": {
+      "common_name": "False Killer Whale",
+      "aliases": ["false_killer_whale", "pseudorca_crassidens"]
+    },
+    "Physeter macrocephalus": {
+      "common_name": "Sperm Whale",
+      "aliases": ["sperm_whale", "physeter_macrocephalus"]
+    },
+    "Megaptera novaeangliae": {
+      "common_name": "Humpback Whale",
+      "aliases": ["humpback_whale", "megaptera_novaeangliae"]
+    },
+    "Balaenoptera musculus": {
+      "common_name": "Blue Whale",
+      "aliases": ["blue_whale", "balaenoptera_musculus"]
+    },
+    "Balaenoptera physalus": {
+      "common_name": "Fin Whale",
+      "aliases": ["fin_whale", "balaenoptera_physalus"]
+    },
+    "Balaenoptera brydei": {
+      "common_name": "Bryde's Whale",
+      "aliases": ["brydes_whale", "balaenoptera_brydei"]
+    }
+  },
+  "basins": {
+    "mediterranean": {
+      "name": "Mediterranean Sea",
+      "priority": 1,
+      "bounds": [[30.0, 46.0, -6.0, 36.5]],
+      "species": {
+        "Tursiops truncatus": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Delphinus delphis": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Stenella coeruleoalba": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Grampus griseus": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Globicephala melas": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Physeter macrocephalus": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Balaenoptera physalus": {"season": "summer", "months": [5, 6, 7, 8, 9, 10]}
+      }
+    },
+    "arctic": {
+      "name": "Arctic Ocean & Sub-Arctic",
+      "priority": 2,
+      "bounds": [[66.0, 90.0, -180.0, 180.0]],
+      "species": {
+        "Orcinus orca": {"season": "summer", "months": [6, 7, 8, 9, 10]},
+        "Physeter macrocephalus": {"season": "summer", "months": [6, 7, 8, 9]},
+        "Megaptera novaeangliae": {"season": "summer", "months": [6, 7, 8, 9, 10]},
+        "Balaenoptera musculus": {"season": "summer", "months": [6, 7, 8, 9]},
+        "Balaenoptera physalus": {"season": "summer", "months": [6, 7, 8, 9, 10]}
+      }
+    },
+    "southern_ocean": {
+      "name": "Southern Ocean (Antarctic)",
+      "priority": 2,
+      "bounds": [[-90.0, -50.0, -180.0, 180.0]],
+      "species": {
+        "Orcinus orca": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Globicephala melas": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Physeter macrocephalus": {"season": "summer", "months": [11, 12, 1, 2, 3]},
+        "Megaptera novaeangliae": {"season": "summer", "months": [11, 12, 1, 2, 3, 4]},
+        "Balaenoptera musculus": {"season": "summer", "months": [12, 1, 2, 3]},
+        "Balaenoptera physalus": {"season": "summer", "months": [11, 12, 1, 2, 3, 4]}
+      }
+    },
+    "eastern_tropical_pacific": {
+      "name": "Eastern Tropical Pacific",
+      "priority": 3,
+      "bounds": [[-15.0, 25.0, -145.0, -75.0]],
+      "species": {
+        "Tursiops truncatus": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Delphinus delphis": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Stenella coeruleoalba": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Stenella longirostris": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Orcinus orca": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Grampus griseus": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Pseudorca crassidens": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Physeter macrocephalus": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Megaptera novaeangliae": {"season": "winter", "months": [12, 1, 2, 3, 4]},
+        "Balaenoptera musculus": {"season": "migratory", "months": [1, 2, 3, 4, 5, 11, 12]},
+        "Balaenoptera brydei": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]}
+      }
+    },
+    "north_atlantic": {
+      "name": "North Atlantic Ocean",
+      "priority": 4,
+      "bounds": [[0.0, 66.0, -82.0, 20.0]],
+      "species": {
+        "Tursiops truncatus": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Delphinus delphis": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Stenella coeruleoalba": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Stenella longirostris": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Orcinus orca": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Grampus griseus": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Globicephala melas": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Pseudorca crassidens": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Physeter macrocephalus": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Megaptera novaeangliae": {"season": "migratory", "months": [4, 5, 6, 7, 8, 9, 10, 11]},
+        "Balaenoptera musculus": {"season": "migratory", "months": [5, 6, 7, 8, 9, 10]},
+        "Balaenoptera physalus": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Balaenoptera brydei": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]}
+      }
+    },
+    "north_pacific": {
+      "name": "North Pacific Ocean",
+      "priority": 4,
+      "bounds": [
+        [0.0, 66.0, 105.0, 180.0],
+        [0.0, 66.0, -180.0, -100.0]
+      ],
+      "species": {
+        "Tursiops truncatus": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Delphinus delphis": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Stenella coeruleoalba": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Stenella longirostris": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Orcinus orca": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Grampus griseus": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Pseudorca crassidens": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Physeter macrocephalus": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Megaptera novaeangliae": {"season": "migratory", "months": [4, 5, 6, 7, 8, 9, 10, 11]},
+        "Balaenoptera musculus": {"season": "summer", "months": [6, 7, 8, 9, 10, 11]},
+        "Balaenoptera physalus": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Balaenoptera brydei": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]}
+      }
+    },
+    "indian_ocean": {
+      "name": "Indian Ocean",
+      "priority": 4,
+      "bounds": [[-50.0, 30.0, 20.0, 145.0]],
+      "species": {
+        "Tursiops truncatus": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Delphinus delphis": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Stenella coeruleoalba": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Stenella longirostris": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Orcinus orca": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Grampus griseus": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Pseudorca crassidens": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Physeter macrocephalus": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Megaptera novaeangliae": {"season": "winter", "months": [6, 7, 8, 9, 10]},
+        "Balaenoptera musculus": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "Balaenoptera physalus": {"season": "migratory", "months": [5, 6, 7, 8, 9, 10]},
+        "Balaenoptera brydei": {"season": "year_round", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]}
+      }
+    }
+  }
+}

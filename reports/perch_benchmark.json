@@ -1,0 +1,68 @@
+{
+  "status": "ok",
+  "model_id": "justinchuby/Perch-onnx/perch_v2_no_dft.onnx",
+  "kind": "perch_2_onnx",
+  "emb_dim": 1536,
+  "time_expand": 1.0,
+  "latency_per_clip_s": 0.0222,
+  "n": 480,
+  "sessions": 189,
+  "native_sr": 96000,
+  "grouped_oof": {
+    "accuracy": 0.8645833333333334,
+    "balanced_accuracy": 0.8645833333333333,
+    "brier_score": 0.22742764460939296,
+    "macro_f1": 0.8645545276556212,
+    "weighted_f1": 0.8645545276556211,
+    "ece": 0.09327499444286025,
+    "classes": [
+      "noise",
+      "whistle"
+    ],
+    "confusion_matrix": [
+      [
+        211,
+        29
+      ],
+      [
+        36,
+        204
+      ]
+    ],
+    "per_class_f1": [
+      0.86652977412731,
+      0.8625792811839323
+    ],
+    "classification_report": "              precision    recall  f1-score   support\n\n       noise       0.85      0.88      0.87       240\n     whistle       0.88      0.85      0.86       240\n\n    accuracy                           0.86       480\n   macro avg       0.86      0.86      0.86       480\nweighted avg       0.86      0.86      0.86       480\n",
+    "roc_auc_macro": null,
+    "pr_auc_macro": null,
+    "auc_note": "y should be a 1d array, got an array of shape (480, 2) instead.",
+    "per_class_fpr": [
+      0.15,
+      0.12083333333333333
+    ],
+    "abstention": {
+      "threshold": 0.55,
+      "coverage": 0.9875,
+      "accuracy_when_answered": 0.869198312236287
+    },
+    "macro_f1_95ci": [
+      0.8290876343097402,
+      0.8937126333476613
+    ],
+    "n": 480
+  },
+  "random_oof": {
+    "accuracy": 0.8625,
+    "balanced_accuracy": 0.8625,
+    "macro_f1": 0.8625
+  },
+  "leakage_gap_bal_acc": -0.0021,
+  "mcnemar_vs_rf": {
+    "a_only_correct": 139,
+    "b_only_correct": 28,
+    "discordant": 167,
+    "p_value": 6.8363507518302415e-19,
+    "note": "exact two-sided binomial McNemar; p<0.05 significant at alpha=0.05"
+  }
+}
