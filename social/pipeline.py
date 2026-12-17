@@ -9,8 +9,9 @@ from acoustics.repertoire import decompose_recording
 from social.catalog import PodCatalog
 from social.context import behavioral_context_timeline
 from social.conversations import analyze_conversations
+from social.linguistics import analyze_linguistics
 from social.sigid import discover_signature_whistles
-from social.syntax import analyze_syntax, detect_novelty_and_atlas
+from social.syntax import detect_novelty_and_atlas
 
 
 def analyze_pod_intelligence(
@@ -19,14 +20,14 @@ def analyze_pod_intelligence(
     *,
     duration_s: float | None = None,
     catalog: PodCatalog | None = None,
-    n_perms: int = 500,
+    n_perms: int = 1000,
 ) -> dict[str, Any]:
     """Run full v2.0.0 Pod Intelligence pipeline on a mono audio waveform."""
     dur = float(duration_s) if duration_s is not None else (len(y) / max(1, sr))
     events = decompose_recording(y, sr)
     sigid = discover_signature_whistles(events, catalog=catalog)
     conversations = analyze_conversations(events, dur, n_perms=n_perms)
-    syntax = analyze_syntax(events)
+    linguistics = analyze_linguistics(events)
     novelty_atlas = detect_novelty_and_atlas(events)
     context = behavioral_context_timeline(events, dur)
 
@@ -53,7 +54,8 @@ def analyze_pod_intelligence(
         "events": events,
         "sigid": sigid,
         "conversations": conversations,
-        "syntax": syntax,
+        "syntax": linguistics,
+        "linguistics": linguistics,
         "atlas": novelty_atlas["atlas"],
         "novel_calls": novelty_atlas["novel_calls"],
         "atlas_explained_variance": novelty_atlas["explained_variance_ratio"],

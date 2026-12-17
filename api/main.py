@@ -1369,6 +1369,148 @@ def delete_pod_catalog_voice(voice_id: str):
     return {"deleted": voice_id}
 
 
+@app.get("/api/audio/{audio_id}/resynthesize")
+def resynthesize_whistle(
+    audio_id: str,
+    start: float = 0.0,
+    end: float | None = None,
+    pitch_scale: float = 1.0,
+    time_scale: float = 1.0,
+):
+    """Pure-contour FM whistle resynthesis (.wav) for A/B acoustic verification."""
+    from acoustics.resynthesis import ETHICS_NOTICE, resynthesize_contour
+    from preprocessing.contours import extract_whistle_contour
+
+    rec = _entry(audio_id)
+    _validate_span(start, end, what="resynthesize")
+    dur = rec["duration_s"] or 0.0
+    end = min(dur, start + 4.0) if end is None else min(end, dur, start + 15.0)
+    y = _read_window(rec, start, end)
+    contour = extract_whistle_contour(y, rec["sample_rate"])
+    if not contour["points"]:
+        raise HTTPException(404, "No tonal whistle contour detected in the requested window.")
+    try:
+        synth, meta = resynthesize_contour(
+            contour["points"],
+            rec["sample_rate"],
+            pitch_scale=pitch_scale,
+            time_scale=time_scale,
+        )
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    body = _wav_bytes(synth, rec["sample_rate"], fade_ms=0.0)
+    return Response(
+        body,
+        media_type="audio/wav",
+        headers={
+            "Content-Disposition": f'inline; filename="resynth_{start:g}_{end:g}.wav"',
+            "X-Ethics-Notice": ETHICS_NOTICE,
+            "X-Duration-S": str(meta["duration_s"]),
+        },
+    )
+
+
+@app.post("/api/audio/{audio_id}/ethogram")
+def ethogram_grounding(audio_id: str, body: dict):
+    """Align timestamped behavioral ethogram CSV against detected vocalizations."""
+    from social.ethogram import DEMO_ETHOGRAM_CSV, ground_ethogram, parse_ethogram_csv
+
+    intel = _compute_pod_intel(audio_id)
+    csv_text = DEMO_ETHOGRAM_CSV if body.get("preset") == "demo" else str(body.get("csv") or "")
+    if not csv_text.strip():
+        raise HTTPException(400, "Provide non-empty 'csv' text or preset='demo'.")
+    rows = parse_ethogram_csv(csv_text)
+    if not rows:
+        raise HTTPException(400, "Could not parse any valid rows (expected timestamp_s,behavior or start_s,end_s,behavior).")
+    res = ground_ethogram(intel.get("events", []), rows)
+    res["audio_id"] = audio_id
+    res["n_ethogram_windows"] = len(rows)
+    return res
+
+
+@app.get("/api/audio/{audio_id}/passport")
+def pod_passport_export(audio_id: str, ocean_basin: str | None = None):
+    """Export compact (<25 KB, zero raw audio) Acoustic Pod Passport (.passport.json)."""
+    from preprocessing.audio_health import analyze_audio_health
+    from social.passports import build_pod_passport
+
+    rec = _entry(audio_id)
+    intel = _compute_pod_intel(audio_id)
+    head = _read_window(rec, 0.0, min(rec["duration_s"] or 0.0, 30.0))
+    health = analyze_audio_health(head, rec["sample_rate"])
+    passport = build_pod_passport(
+        intel,
+        deployment_name=rec.get("display_name") or rec["name"],
+        ocean_basin=ocean_basin,
+        sample_rate=rec["sample_rate"],
+        audio_health=health,
+    )
+    return JSONResponse(
+        passport,
+        headers={"Content-Disposition": 'attachment; filename="delphinus_pod.passport.json"'},
+    )
+
+
+@app.post("/api/passports/compare")
+def passports_compare(body: dict):
+    """Compare 2+ Acoustic Pod Passports for cross-deployment re-ID & dialect distance."""
+    from social.passports import compare_passports
+
+    passports = body.get("passports")
+    if not isinstance(passports, list) or len(passports) < 2:
+        raise HTTPException(400, "Provide 'passports': list of at least 2 .passport.json objects.")
+    if len(passports) > 20:
+        raise HTTPException(400, "At most 20 passports can be compared per request.")
+    thr = float(body.get("reid_threshold", 0.78))
+    return compare_passports(passports, reid_threshold=thr)
+
+
+@app.get("/api/ocean/stations")
+def ocean_stations():
+    """Curated public Open-Ocean AWS S3 hydrophone stations (Orcasound, MBARI MARS, NOAA NCEI)."""
+    from datasets.open_ocean import list_stations
+    return {"stations": list_stations()}
+
+
+@app.get("/api/ocean/recordings")
+def ocean_recordings(station: str, prefix: str | None = None, limit: int = 10):
+    """List public audio recordings from a curated Open-Ocean AWS S3 hydrophone station."""
+    from datasets.open_ocean import list_recordings
+    try:
+        return list_recordings(station, prefix=prefix, limit=min(max(1, limit), 25))
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.post("/api/ocean/import")
+def ocean_import(body: dict):
+    """Fetch a bounded public Open-Ocean S3 clip (SSRF-allowlisted) and register it."""
+    from datasets.open_ocean import fetch_clip, validate_open_ocean_url
+
+    url = str(body.get("url") or "").strip()
+    try:
+        safe_url = validate_open_ocean_url(url)
+    except PermissionError as e:
+        raise HTTPException(403, str(e)) from e
+
+    max_mb = min(float(body.get("max_mb", 8.0)), 4.0 if PUBLIC_DEMO else 32.0)
+    ext = os.path.splitext(safe_url.split("?")[0])[1].lower()
+    if ext not in ALLOWED_UPLOAD_EXTS:
+        ext = ".wav"
+    tmp = os.path.join(UPLOAD_DIR, f"ocean_{uuid.uuid4().hex[:10]}{ext}")
+    try:
+        fetch_clip(safe_url, tmp, max_mb=max_mb)
+        return _register(tmp, owned=True, display_name=f"Open-Ocean · {os.path.basename(safe_url)}")
+    except HTTPException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+    except Exception as e:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise HTTPException(502, f"Failed to import open-ocean clip: {e}") from e
+
+
 @app.get("/api/benchmarks")
 def benchmarks():
     """Real OpenWhistle + synthetic metrics, straight from reports/ (unchanged)."""

@@ -40,7 +40,7 @@ def run_turn_taking_permutation_test(
     *,
     min_gap_s: float = 0.15,
     max_gap_s: float = 3.0,
-    n_perms: int = 500,
+    n_perms: int = 1000,
     seed: int = 42,
 ) -> dict[str, Any]:
     """Test whether observed turn-taking exchanges exceed an independent-onset null."""
@@ -98,7 +98,7 @@ def analyze_conversations(
     min_gap_s: float = 0.15,
     max_gap_s: float = 3.0,
     copy_sim: float = 0.80,
-    n_perms: int = 500,
+    n_perms: int = 1000,
     seed: int = 42,
 ) -> dict[str, Any]:
     """Detect call-and-response exchanges, vocal copying, directed social graph & transcript."""
