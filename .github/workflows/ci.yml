@@ -18,10 +18,10 @@ jobs:
           node-version: "20"
       - name: Install CPU-only PyTorch (so SmallCNN/Grad-CAM tests run, never skip)
         run: pip install --index-url https://download.pytorch.org/whl/cpu torch
-      - name: Install Python test deps (httpx2 for FastAPI TestClient)
+      - name: Install Python test deps (httpx2 for FastAPI TestClient, onnxruntime/onnx for edge tests)
         run: |
           pip install numpy scipy scikit-learn pandas soundfile matplotlib \
-            fastapi uvicorn httpx2 python-multipart pyyaml pytest
+            onnxruntime onnx fastapi uvicorn httpx2 python-multipart pyyaml pytest
       - name: Syntax check
         run: python -m py_compile $(git ls-files '*.py' | tr '\n' ' ')
       - name: Build React UI (web/) - before pytest so bundle tests run
@@ -30,5 +30,5 @@ jobs:
           npm ci
           npx tsc --noEmit
           npm run build
-      - name: Tests (expect 49 passed, 0 skipped)
+      - name: Tests (0 failed, 0 skipped)
         run: pytest -v

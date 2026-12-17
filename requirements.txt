@@ -8,6 +8,9 @@ matplotlib>=3.7
 # Deep learning (recommended; code degrades to sklearn baseline if absent)
 torch>=2.0
 torchaudio>=2.0
+# Zero-PyTorch ONNX edge runtime & export (v1.2.0)
+onnxruntime>=1.18
+onnx>=1.16
 # Embedding search (optional accelerator; NumPy cosine index is the fallback)
 faiss-cpu>=1.7
 # API + web app (python run.py serves FastAPI + the React bundle in web/)

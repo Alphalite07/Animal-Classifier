@@ -8,6 +8,9 @@ checkpoints/*.pt
 checkpoints/*.pth
 checkpoints/*.bin
 checkpoints/*.npz
+checkpoints/*.onnx
+checkpoints/*.onnx.data
+checkpoints/*.onnx.meta.json
 __pycache__/
 *.pyc
 .venv/

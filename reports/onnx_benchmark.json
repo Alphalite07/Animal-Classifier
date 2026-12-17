@@ -1,0 +1,53 @@
+{
+  "model": "SmallCNN",
+  "input_window_shape": [
+    64,
+    87
+  ],
+  "warmup_iters": 10,
+  "bench_iters": 50,
+  "cpu": "Intel64 Family 6 Model 198 Stepping 2, GenuineIntel",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "torch_version": "2.15.0+cpu",
+  "model_size_mb": {
+    "pytorch_fp32": 4.7521,
+    "onnx_fp32": 4.73,
+    "onnx_int8": 1.2067
+  },
+  "batches": {
+    "batch_1": {
+      "pytorch_fp32": {
+        "ms_per_window": 2.782,
+        "windows_per_sec": 359.46
+      },
+      "onnx_fp32": {
+        "ms_per_window": 1.785,
+        "windows_per_sec": 560.19,
+        "speedup_vs_pytorch": 1.56
+      },
+      "onnx_int8": {
+        "ms_per_window": 9.774,
+        "windows_per_sec": 102.32,
+        "speedup_vs_pytorch": 0.28
+      }
+    },
+    "batch_16": {
+      "pytorch_fp32": {
+        "ms_per_window": 0.713,
+        "windows_per_sec": 1403.01
+      },
+      "onnx_fp32": {
+        "ms_per_window": 0.494,
+        "windows_per_sec": 2023.58,
+        "speedup_vs_pytorch": 1.44
+      },
+      "onnx_int8": {
+        "ms_per_window": 1.386,
+        "windows_per_sec": 721.54,
+        "speedup_vs_pytorch": 0.51
+      }
+    }
+  },
+  "fp32_max_abs_diff": 3.814697265625e-06,
+  "int8_max_abs_diff": 0.024936676025390625
+}
