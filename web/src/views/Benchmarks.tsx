@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { bibtexUrl, fetchBenchmarks, fetchReferences } from "../api";
 
 // Research benchmarks, straight from reports/*.json — real OpenWhistle first,
 // simulated clearly separated. Figures are inline SVG (no chart lib needed).
@@ -13,7 +14,7 @@ export default function Benchmarks() {
   const [maxRisk, setMaxRisk] = useState(0.10);
 
   useEffect(() => {
-    fetch("/api/benchmarks").then((r) => r.json()).then(setData).catch(() => setData({}));
+    fetchBenchmarks().then(setData).catch(() => setData({}));
   }, []);
 
   const real = data.real_benchmark ?? {};
@@ -206,7 +207,7 @@ function ReferencesSection() {
   const [copied, setCopied] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/references").then((r) => r.json())
+    fetchReferences()
       .then((d) => { setCats(d.categories ?? []); setRefs(d.references ?? []); })
       .catch(() => {});
   }, []);
@@ -229,7 +230,7 @@ function ReferencesSection() {
     <section className="mt-10 border-t border-hairline pt-6" aria-label="Scientific references">
       <div className="flex items-center justify-between gap-3">
         <h2 className="label-caps">Scientific References & Attribution</h2>
-        <a className="pill" href="/api/references/bibtex" download="references.bib">
+        <a className="pill" href={bibtexUrl()} download="references.bib">
           ↓ Download references.bib
         </a>
       </div>

@@ -22,6 +22,8 @@ venv/
 .DS_Store
 # React app: build output + deps (rebuilt by `npm run build`); uploads never tracked
 web/dist/
+web/dist-pages/
+web/public/demo-data/
 web/node_modules/
 data/uploads/
 # HITL review store (runtime-generated per-audio JSON; never tracked)

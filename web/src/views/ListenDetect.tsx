@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   uploadWithProgress, openLocal, deleteAudio, fetchSpectrogram, classifyWindow, clipUrl,
-  segmentsZipUrl, fetchBasins,
+  segmentsZipUrl, fetchBasins, fetchSample, IS_STATIC_DEMO,
+  buildClipBlob, buildRavenText, buildAudacityText,
   scanAudio, cancelJob, setScanJobListener, fmtClock, fmtDur, fmtBytes, PLAIN,
   fetchHealth, fetchContour, verifyEvent, fetchReviews, adaptModel,
   type AudioMeta, type DetectedEvent, type SpectrogramPayload, type ClassifyResult,
@@ -309,9 +310,7 @@ export default function ListenDetect({ research, modelPreset }: Props) {
     resetForNewFile();
     setBusy("Loading sample…");
     try {
-      const r = await fetch(`/api/samples/${kind}`);
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || "sample unavailable");
-      const meta: AudioMeta = await r.json();
+      const meta = await fetchSample(kind);
       adoptFile(meta);
     } catch (e) { setBusy(""); setError(String(e).replace(/^Error:\s*/, "")); }
   };
@@ -441,9 +440,13 @@ export default function ListenDetect({ research, modelPreset }: Props) {
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <input type="text" placeholder={research ? "Local path, e.g. D:\\hydrophone\\recording.wav" : "Big file already on this computer? Paste its path…"}
-          className="min-w-[280px] flex-1" value={localPath} onChange={(e) => setLocalPath(e.target.value)} />
-        <button className="ghost-btn" onClick={() => void onOpenLocal()}>Open Large Local File</button>
+        {!IS_STATIC_DEMO && (
+          <>
+            <input type="text" placeholder={research ? "Local path, e.g. D:\\hydrophone\\recording.wav" : "Big file already on this computer? Paste its path…"}
+              className="min-w-[280px] flex-1" value={localPath} onChange={(e) => setLocalPath(e.target.value)} />
+            <button className="ghost-btn" onClick={() => void onOpenLocal()}>Open Large Local File</button>
+          </>
+        )}
         {audio && (
           <button className="ghost-btn" onClick={onCloseFile}>Close / Clear</button>
         )}
@@ -654,8 +657,19 @@ export default function ListenDetect({ research, modelPreset }: Props) {
                   : plain?.[1]}
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <button className="ghost-btn" onClick={() => clip && window.open(clip, "_blank")}>Download Visible Clip (.wav)</button>
-                {audio && (events.length > 0 || reviews.some((r) => r.verdict === "confirmed")) && (
+                <button className="ghost-btn" onClick={() => {
+                  if (IS_STATIC_DEMO && audio) {
+                    const blob = buildClipBlob(audio.id, effectiveView.start, Math.min(effectiveView.end, effectiveView.start + 60), speed);
+                    const a = document.createElement("a");
+                    a.href = URL.createObjectURL(blob);
+                    a.download = `clip_${effectiveView.start.toFixed(1)}_${effectiveView.end.toFixed(1)}.wav`;
+                    a.click();
+                    URL.revokeObjectURL(a.href);
+                  } else if (clip) {
+                    window.open(clip, "_blank");
+                  }
+                }}>Download Visible Clip (.wav)</button>
+                {!IS_STATIC_DEMO && audio && (events.length > 0 || reviews.some((r) => r.verdict === "confirmed")) && (
                   <a
                     className="ghost-btn"
                     href={segmentsZipUrl(audio.id, {
@@ -677,12 +691,22 @@ export default function ListenDetect({ research, modelPreset }: Props) {
                       <input type="checkbox" checked={exportVerifiedOnly} onChange={(e) => setExportVerifiedOnly(e.target.checked)} />
                       Verified only
                     </label>
-                    <a className="ghost-btn" href={audio ? `/api/audio/${audio.id}/raven${scanJobId ? `?job_id=${scanJobId}` : ""}` : "#"}
-                      download="raven_selection_table.txt">Export Raven Pro (.txt)</a>
-                    <a className="ghost-btn" href={audio ? `/api/audio/${audio.id}/raven-verified` : "#"}
-                      download="raven_verified.txt">Verified-only Raven</a>
-                    <a className="ghost-btn" href={audio ? `/api/audio/${audio.id}/audacity?verified_only=true` : "#"}
-                      download="audacity_labels.txt">Audacity Labels</a>
+                    {IS_STATIC_DEMO ? (
+                      <>
+                        <button className="ghost-btn" onClick={() => audio && download("raven_selection_table.txt", buildRavenText(audio.id, false))}>Export Raven Pro (.txt)</button>
+                        <button className="ghost-btn" onClick={() => audio && download("raven_verified.txt", buildRavenText(audio.id, true))}>Verified-only Raven</button>
+                        <button className="ghost-btn" onClick={() => audio && download("audacity_labels.txt", buildAudacityText(audio.id, exportVerifiedOnly))}>Audacity Labels</button>
+                      </>
+                    ) : (
+                      <>
+                        <a className="ghost-btn" href={audio ? `/api/audio/${audio.id}/raven${scanJobId ? `?job_id=${scanJobId}` : ""}` : "#"}
+                          download="raven_selection_table.txt">Export Raven Pro (.txt)</a>
+                        <a className="ghost-btn" href={audio ? `/api/audio/${audio.id}/raven-verified` : "#"}
+                          download="raven_verified.txt">Verified-only Raven</a>
+                        <a className="ghost-btn" href={audio ? `/api/audio/${audio.id}/audacity?verified_only=true` : "#"}
+                          download="audacity_labels.txt">Audacity Labels</a>
+                      </>
+                    )}
                     <button className="ghost-btn" onClick={() => download("events.json", JSON.stringify(events, null, 2), "application/json")}>Export JSON</button>
                   </>
                 )}

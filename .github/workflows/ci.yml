@@ -24,11 +24,13 @@ jobs:
             onnxruntime onnx fastapi uvicorn httpx2 python-multipart pyyaml pytest
       - name: Syntax check
         run: python -m py_compile $(git ls-files '*.py' | tr '\n' ' ')
-      - name: Build React UI (web/) - before pytest so bundle tests run
+      - name: Build React UI (web/) + static GitHub Pages bundle
         working-directory: web
         run: |
+          python ../scripts/sync_demo_data.py
           npm ci
           npx tsc --noEmit
           npm run build
+          npm run build:pages
       - name: Tests (0 failed, 0 skipped)
         run: pytest -v

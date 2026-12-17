@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { streamUrl, fmtClock, fmtBytes } from "../api";
+import { streamUrl, fmtClock, fmtBytes, IS_STATIC_DEMO } from "../api";
+import { getBrowserAudio } from "../demo/browserAudioEngine";
 
 // Continuous streaming player: sequential 30 s chunks from /stream with
 // lookahead prefetch, Web Audio scheduling, 5 ms server fades at joins.
@@ -56,6 +57,19 @@ export default function StreamingPlayer({
 
   const fetchChunk = useCallback(async (startS: number, gen: number, signal?: AbortSignal): Promise<QueuedChunk | null> => {
     if (!audioId || !ctxRef.current) return null;
+    if (IS_STATIC_DEMO) {
+      const entry = getBrowserAudio(audioId);
+      if (!entry) return null;
+      const sr = entry.sampleRate;
+      const endS = Math.min(startS + CHUNK_S, duration);
+      const i0 = Math.max(0, Math.floor(startS * sr));
+      const i1 = Math.min(entry.samples.length, Math.floor(endS * sr));
+      const len = Math.max(1, i1 - i0);
+      const buf = ctxRef.current.createBuffer(1, len, sr);
+      buf.getChannelData(0).set(entry.samples.subarray(i0, i0 + len));
+      // playback duration in real wall-clock seconds at `speed`
+      return { buf, startS, endS, dur: (len / sr) / Math.max(0.05, speed) };
+    }
     const qs: Record<string, string | number> = { start: startS, seconds: CHUNK_S, speed };
     if (bpLow != null) qs.bp_low = bpLow;
     if (bpHigh != null) qs.bp_high = bpHigh;
@@ -88,7 +102,24 @@ export default function StreamingPlayer({
       if (!chunk || gen !== generationRef.current) return;
       const node = ctx.createBufferSource();
       node.buffer = chunk.buf;
-      node.connect(ctx.destination);
+      if (IS_STATIC_DEMO) {
+        node.playbackRate.value = speed;
+        if (bpLow != null || bpHigh != null) {
+          const lo = Math.max(20, bpLow ?? 20);
+          const hi = Math.min(ctx.sampleRate / 2 - 50, bpHigh ?? ctx.sampleRate / 2 - 50);
+          const filter = ctx.createBiquadFilter();
+          filter.type = "bandpass";
+          const fc = Math.sqrt(lo * Math.max(lo + 10, hi));
+          filter.frequency.value = fc;
+          filter.Q.value = Math.max(0.2, fc / Math.max(10, hi - lo));
+          node.connect(filter);
+          filter.connect(ctx.destination);
+        } else {
+          node.connect(ctx.destination);
+        }
+      } else {
+        node.connect(ctx.destination);
+      }
       const item = { src: node, chunk, startedAt: cursorT };
       chainRef.current.push(item);
       node.onended = () => {

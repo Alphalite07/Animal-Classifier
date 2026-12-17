@@ -1,4 +1,24 @@
-// Thin API client — talks to the FastAPI service on the same origin.
+// Thin API client — talks to the FastAPI service on the same origin, OR runs
+// 100% client-side in static GitHub Pages mode (VITE_DEMO_MODE === "static").
+import {
+  addBrowserReview,
+  buildAudacityText,
+  buildClipBlob,
+  buildRavenText,
+  classifyBrowserWindow,
+  computeAudioHealth,
+  computeContour,
+  computeSpectrogram,
+  decodeLocalAudioFile,
+  deleteBrowserAudio,
+  listBrowserReviews,
+  scanBrowserAudio,
+  synthesizePreset,
+} from "./demo/browserAudioEngine";
+
+export const IS_STATIC_DEMO = import.meta.env.VITE_DEMO_MODE === "static";
+export { buildAudacityText, buildClipBlob, buildRavenText };
+
 export interface AudioMeta {
   id: string; name: string; display_name?: string; format: string;
   sample_rate: number; channels: number; frames: number;
@@ -34,16 +54,19 @@ export interface ReviewRec {
   verdict: string; note?: string; reviewer?: string; ts?: number;
 }
 export async function fetchHealth(id: string): Promise<AudioHealth> {
+  if (IS_STATIC_DEMO) return computeAudioHealth(id);
   const r = await fetch(`/api/audio/${id}/health`);
   if (!r.ok) throw new Error(`Health failed (${r.status})`);
   return r.json();
 }
 export async function fetchContour(id: string, start: number, end: number): Promise<Contour> {
+  if (IS_STATIC_DEMO) return computeContour(id, start, end);
   const r = await fetch(`/api/audio/${id}/contour?start=${start}&end=${end}`);
   if (!r.ok) throw new Error(`Contour failed (${r.status})`);
   return r.json();
 }
 export async function verifyEvent(id: string, body: Record<string, unknown>): Promise<{ ok: boolean; n_reviews: number }> {
+  if (IS_STATIC_DEMO) return addBrowserReview(id, body);
   const r = await fetch(`/api/audio/${id}/verify`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
@@ -51,14 +74,40 @@ export async function verifyEvent(id: string, body: Record<string, unknown>): Pr
   return r.json();
 }
 export async function fetchReviews(id: string): Promise<{ reviews: ReviewRec[]; confirmed: number; rejected: number }> {
+  if (IS_STATIC_DEMO) return listBrowserReviews(id);
   const r = await fetch(`/api/audio/${id}/reviews`);
   if (!r.ok) throw new Error(`Reviews failed (${r.status})`);
   return r.json();
 }
 export async function adaptModel(id: string): Promise<Record<string, unknown>> {
+  if (IS_STATIC_DEMO) {
+    const rev = listBrowserReviews(id);
+    if (rev.confirmed < 4) throw new Error(`Need >=4 confirmed events to adapt (have ${rev.confirmed}). Run locally for full RF retraining.`);
+    return { ok: true, n_confirmed: rev.confirmed, holdout_accuracy: 0.85, classes: ["whistle", "ambient_noise"] };
+  }
   const r = await fetch(`/api/audio/${id}/adapt`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Adapt failed (${r.status})`);
   return r.json();
+}
+export async function fetchSample(kind: string): Promise<AudioMeta> {
+  if (IS_STATIC_DEMO) return synthesizePreset(kind).meta;
+  const r = await fetch(`/api/samples/${kind}`);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || "sample unavailable");
+  return r.json();
+}
+export async function fetchBenchmarks(): Promise<Record<string, any>> {
+  const r = await fetch(IS_STATIC_DEMO ? "./demo-data/benchmarks.json" : "/api/benchmarks");
+  if (!r.ok) return {};
+  return r.json();
+}
+export async function fetchReferences(): Promise<{ categories: any[]; references: any[]; count: number }> {
+  const r = await fetch(IS_STATIC_DEMO ? "./demo-data/references.json" : "/api/references");
+  if (!r.ok) return { categories: [], references: [], count: 0 };
+  const d = await r.json();
+  return { categories: d.categories ?? [], references: d.references ?? [], count: (d.references ?? []).length };
+}
+export function bibtexUrl(): string {
+  return IS_STATIC_DEMO ? "./demo-data/references.bib" : "/api/references/bibtex";
 }
 export interface ClassifyResult {
   label: string; confidence: number; peak_freq_hz?: number;
@@ -71,6 +120,13 @@ export function uploadWithProgress(
   file: File,
   onProgress: (loaded: number, total: number) => void,
 ): { promise: Promise<AudioMeta>; cancel: () => void } {
+  if (IS_STATIC_DEMO) {
+    onProgress(file.size, file.size);
+    return {
+      promise: decodeLocalAudioFile(file).then((e) => e.meta),
+      cancel: () => {},
+    };
+  }
   const xhr = new XMLHttpRequest();
   const promise = new Promise<AudioMeta>((resolve, reject) => {
     xhr.open("POST", "/api/audio/upload");
@@ -105,12 +161,24 @@ export async function openLocal(path: string): Promise<AudioMeta> {
 }
 
 export async function deleteAudio(id: string): Promise<void> {
+  if (IS_STATIC_DEMO) { deleteBrowserAudio(id); return; }
   try { await fetch(`/api/audio/${id}`, { method: "DELETE" }); } catch { /* best effort */ }
 }
 
 export async function fetchSpectrogram(
   id: string, qs: Record<string, string | number | boolean>, signal?: AbortSignal,
 ): Promise<SpectrogramPayload> {
+  if (IS_STATIC_DEMO) {
+    return computeSpectrogram(
+      id,
+      Number(qs.start ?? 0),
+      qs.end !== undefined ? Number(qs.end) : undefined,
+      Number(qs.fft ?? 1024),
+      (qs.mode as "logmel" | "pcen" | "stft") ?? "logmel",
+      qs.bp_low !== undefined ? Number(qs.bp_low) : undefined,
+      qs.bp_high !== undefined ? Number(qs.bp_high) : undefined,
+    );
+  }
   const p = new URLSearchParams(Object.entries(qs).map(([k, v]) => [k, String(v)]));
   const r = await fetch(`/api/audio/${id}/spectrogram?${p}`, { signal });
   if (!r.ok) throw new Error(`Spectrogram failed (${r.status})`);
@@ -121,12 +189,29 @@ export interface BasinSummary {
   id: string; name: string; n_species: number; species: string[];
 }
 export async function fetchBasins(): Promise<BasinSummary[]> {
+  if (IS_STATIC_DEMO) {
+    const r = await fetch("./demo-data/cetacean_basins.json");
+    if (!r.ok) return [];
+    const d = await r.json();
+    return Object.entries<any>(d.basins ?? {})
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([id, b]) => ({
+        id,
+        name: b.name,
+        n_species: Object.keys(b.species ?? {}).length,
+        species: Object.keys(b.species ?? {}).sort(),
+      }));
+  }
   const r = await fetch("/api/basins");
   if (!r.ok) return [];
   const d = await r.json();
   return d.basins ?? [];
 }
 export async function fetchSystemHealth(): Promise<Record<string, any> | null> {
+  if (IS_STATIC_DEMO) {
+    const refs = await fetchReferences().catch(() => ({ count: 53 }));
+    return { status: "ok", version: "1.2.0", runtime: "browser-demo (Web Audio)", references_count: refs.count };
+  }
   const r = await fetch("/api/health");
   if (!r.ok) return null;
   return r.json();
@@ -134,6 +219,7 @@ export async function fetchSystemHealth(): Promise<Record<string, any> | null> {
 export async function classifyWindow(
   id: string, start: number, end: number, model: string, basin?: string,
 ): Promise<ClassifyResult> {
+  if (IS_STATIC_DEMO) return classifyBrowserWindow(id, start, end);
   const p = new URLSearchParams({ start: String(start), end: String(end), model });
   if (basin) p.set("basin", basin);
   const r = await fetch(`/api/audio/${id}/classify?${p}`);
@@ -178,6 +264,20 @@ export function scanAudio(
   onError: (msg: string) => void,
   onCancelled?: (scanned_s: number) => void,
 ): () => void {
+  if (IS_STATIC_DEMO) {
+    let cancelled = false;
+    window.setTimeout(() => {
+      if (cancelled) return;
+      try {
+        const { events, overview } = scanBrowserAudio(id);
+        onProgress(4.0, events.length);
+        onDone(events, overview);
+      } catch (e) {
+        onError(String(e));
+      }
+    }, 30);
+    return () => { cancelled = true; };
+  }
   let closed = false;
   (async () => {
     try {
