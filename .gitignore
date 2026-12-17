@@ -26,8 +26,9 @@ web/dist-pages/
 web/public/demo-data/
 web/node_modules/
 data/uploads/
-# HITL review store (runtime-generated per-audio JSON; never tracked)
+# HITL review store & persistent pod voice catalog (runtime-generated; never tracked)
 data/hitl/
+data/pod_catalog/
 # pytest / tooling caches
 .pytest_cache/
 .mypy_cache/

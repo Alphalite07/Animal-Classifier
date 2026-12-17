@@ -12,7 +12,7 @@ keywords:
   - leakage-proof evaluation
 repository-code: "https://github.com/Alphalite07/Animal-Classifier"
 date-released: 2026-12-18
-version: 1.2.0
+version: 2.0.0
 abstract: >-
   Research platform for dolphin call-type classification and acoustic
   similarity search with session-grouped (leakage-proof) evaluation,

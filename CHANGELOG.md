@@ -4,6 +4,24 @@ All notable changes to DELPHINUS are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [2.0.0] — 2026-12-18
+
+**The Open Cetacean Communication & Pod Intelligence Platform** — evolving DELPHINUS from a BirdNET-parity acoustic classifier into a full open-source workbench for individual voice discovery, statistically tested turn-taking conversations, bioacoustic syntax/information theory, behavioral context tracking, and an interactive client-side GitHub Pages live demo.
+
+### Added
+
+- **5-Class Acoustic Repertoire (`acoustics/repertoire.py`)**: deterministic physics-grounded decomposition into `tonal_whistle`, `burst_pulse` (Herzing 1996), `feeding_buzz` (Au 1993), `click_train`, and `overlapping_chorus`, returning exact ICI, ICI slope, pulse rate, F0 range, overlap count, and literature-grounded scope notes (zero speculative English translations).
+- **SIGID Signature Whistle Discovery & Persistent Pod Catalog (`social/sigid.py`, `social/catalog.py`)**: Sakoe–Chiba banded DTW (`O(N·w)`), silhouette-guided clustering, Janik et al. (2013) SIGID repeated-bout criterion (`>= 3` matches at `1–10 s` IWI), sub-variant detection, minimum acoustic pod size, and persistent catalog (`data/pod_catalog/`, `GET/POST/DELETE /api/pod/catalog`).
+- **Turn-Taking Conversations, Vocal Copying & Permutation Null Test (`social/conversations.py`)**: `0.15–3.0 s` call-and-response exchange detection, vocal copying / contour matching (King & Janik 2013), directed social interaction graph with **GraphML export** (`GET /api/audio/{id}/social.graphml`), 500× shuffled-interval permutation null test (`z_score`, empirical `p_value`), and evidence-backed chronological transcript.
+- **Bioacoustic Syntax, Information Theory, Novelty & 2D Sound Atlas (`social/syntax.py`, `social/context.py`)**: first-order Markov transition matrix, recurring motifs, Shannon entropy `H₁`, conditional entropy rate `H₂` (`0 <= H₂ <= H₁ <= log2(K)`), normalized redundancy, Zipf rank-frequency slope, novelty outlier scoring, pure-NumPy 2D PCA Sound Atlas, behavioral context timeline, and v2-enriched Raven Pro export (`GET /api/audio/{id}/raven-v2` with `Voice_ID` and `Call_Type`).
+- **`Pod Intelligence` UI Tab (`web/src/components/PodIntelligence.tsx`) & Upgraded Live Demo (`web/src/demo/browserPodIntelligence.ts`)**: 1-click **18 s Multi-Voice Pod Dialogue** preset, clickable 2D Sound Atlas (plays exact call at `1×`/`0.25×`), Pod Conversation Feed, directed social graph, Markov heatmap, Zipf plot, and 100% client-side GitHub Pages support.
+- **8 Newly Web-Verified Peer-Reviewed Citations**: `janik2013sigid`, `king2013pnas`, `quick2012`, `herzing1996`, `kershenbaum2016`, `shannon1948`, `sakoe1978`, and `dolphingemma2025` (independent field context) — **61 verified citations** total.
+- **v2.0 Communication Math & API Tests (`tests/test_v20_pod_intelligence.py`)**: test suite grows 65 → **70 passing tests** (`0 failed, 0 skipped`).
+
+### Changed
+
+- Version bumped consistently to `2.0.0` across `api/main.py`, `run.py`, `web/package.json`, `Dockerfile`, `CITATION.cff`, `.zenodo.json`, `MODEL_CARD.md`, `README.md`, and `docs/DEPLOYMENT.md`.
+
 ## [1.2.0] — 2026-12-18
 
 BirdNET-Analyzer feature parity for marine bioacoustics: streaming Bulk Segment Slicer, zero-PyTorch ONNX Edge Runtime, Google Perch 2.0 ONNX bioacoustic backbone, multi-species cetacean interface, and ocean-basin/seasonal geographic prior filtering.

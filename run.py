@@ -9,7 +9,7 @@ import argparse, os, sys, webbrowser
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
-VERSION = "1.2.0"
+VERSION = "2.0.0"
 
 
 def main():

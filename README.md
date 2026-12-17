@@ -2,16 +2,24 @@
 
 [![CI](https://github.com/Alphalite07/Animal-Classifier/actions/workflows/ci.yml/badge.svg)](https://github.com/Alphalite07/Animal-Classifier/actions/workflows/ci.yml)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0EA5E9)](https://alphalite07.github.io/Animal-Classifier/)
-![Version](https://img.shields.io/badge/version-1.2.0-blue)
+![Version](https://img.shields.io/badge/version-2.0.0-blue)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
-![Tests](https://img.shields.io/badge/tests-65%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-70%20passing-brightgreen)
 
-Research platform for dolphin call-type classification, acoustic similarity
-search, and **leakage-proof evaluation** (session-grouped CV), grounded in
-peer-reviewed bioacoustics literature ([research/](research/)). Benchmarks
-run on both **real OpenWhistle hydrophone audio** (CC BY 4.0) and a clearly
-labelled **simulated** suite used only for controlled ablation.
+**DELPHINUS v2.0.0** is an open-source cetacean communication & pod intelligence
+platform for dolphin call-type decomposition, **SIGID signature-whistle voice
+discovery**, statistically tested **turn-taking conversations**, **bioacoustic
+syntax / information theory**, acoustic similarity search, and **leakage-proof
+evaluation** (session-grouped CV), grounded in **61 peer-reviewed citations**
+([research/](research/)). Benchmarks run on both **real OpenWhistle hydrophone
+audio** (CC BY 4.0) and a clearly labelled **simulated** suite used only for
+controlled ablation. Social/behavioral outputs always show exact acoustic
+telemetry and literature citations—**never** speculative English translations.
+
+![Pod Intelligence — SIGID signature whistles, 2D clickable Sound Atlas, directed social graph, permutation test, and Markov/entropy syntax](docs/screenshots/pod_intelligence_1440.png)
+
+*Pod Intelligence (`v2.0.0`) — SIGID signature whistle discovery, clickable 2D Sound Atlas, directed turn-taking social graph with permutation `p`-value, Markov transitions, and Shannon entropy (`H₁`/`H₂`).*
 
 ![Interactive Browser Demo — 100% client-side Web Audio spectrogram, whistle contours, ocean-basin selector, and synced benchmarks](docs/screenshots/live_demo_1440.png)
 
@@ -77,18 +85,25 @@ pip install -r requirements.txt
 cd web && npm ci && npm run build && cd ..   # React UI -> web/dist
 python run.py                                # app at http://localhost:8000 (Simple mode by default)
 python run.py --open                         # optional: also open your browser
-python -m pytest -q                          # 65 tests
+python -m pytest -q                          # 70 tests
 ```
 
-**Docker** (v1.2.0): `docker build -t delphinus:1.2.0 .` then
-`docker run -p 8000:8000 delphinus:1.2.0`.
+**Docker** (v2.0.0): `docker build -t delphinus:2.0.0 .` then
+`docker run -p 8000:8000 delphinus:2.0.0`.
 
 New to this? **[GETTING_STARTED.md](GETTING_STARTED.md)** explains the model in
 3 steps (see also the in-app **Train Model** wizard). The `Research` toggle in
 the top bar reveals the full DSP strip, exact telemetry, Grad-CAM, and Raven
 Pro export — every metric from `research/` is unchanged.
 
-### Full-timeline workbench (v1.2.0)
+### Full-timeline workbench & Pod Intelligence (v2.0.0)
+
+**v2.0.0 additions (Open Cetacean Communication & Pod Intelligence):**
+- **5-Class Acoustic Repertoire (`acoustics/repertoire.py`):** physics-grounded decomposition into `tonal_whistle`, `burst_pulse` (Herzing 1996), `feeding_buzz` (Au 1993), `click_train`, and `overlapping_chorus` with exact ICI, slope, pulse rate, F0 range, and literature scope notes.
+- **SIGID Signature Whistle Discovery & Persistent Pod Catalog (`social/sigid.py`, `social/catalog.py`):** Sakoe–Chiba banded DTW clustering, Janik et al. (2013) repeated-bout SIGID criterion (`1–10 s` IWI), sub-variant detection, minimum acoustic pod size, and persistent naming/re-matching (`GET/POST /api/pod/catalog`).
+- **Turn-Taking Conversations & Permutation Null Test (`social/conversations.py`):** call-and-response latency (`0.15–3.0 s`), vocal copying detection (King & Janik 2013), directed social graph + **GraphML export** (`GET /api/audio/{id}/social.graphml`), and a 500× shuffled-interval permutation test reporting `z_score` and empirical `p_value`.
+- **Bioacoustic Syntax, Information Theory, Novelty & 2D Sound Atlas (`social/syntax.py`, `social/context.py`):** Markov transition matrix, recurring motifs, Shannon entropy `H₁` / conditional rate `H₂` / normalized redundancy, Zipf rank-frequency curve, novelty outlier scoring, pure-NumPy 2D PCA Sound Atlas, behavioral context timeline, and v2-enriched Raven Pro export (`Voice_ID`, `Call_Type`).
+- **`Pod Intelligence` UI Tab + Interactive Live Demo:** 1-click **18 s Multi-Voice Pod Dialogue** preset, clickable 2D Sound Atlas, directed social graph, and full 100% client-side GitHub Pages Live Demo ([alphalite07.github.io/Animal-Classifier](https://alphalite07.github.io/Animal-Classifier/)). Cited alongside independent field context such as Google DeepMind's DolphinGemma (2025).
 
 Recordings open on the **whole timeline** (Fit All), never trapped in a
 4-second window — 500 MB+ files stream from disk without loading into memory.

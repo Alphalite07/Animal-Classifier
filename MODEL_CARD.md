@@ -1,11 +1,14 @@
-# Model Card — Dolphin Acoustic Classifier (DELPHINUS v1.2.0)
+# Model Card — Dolphin Acoustic Classifier & Pod Intelligence (DELPHINUS v2.0.0)
 
 ## Intended use
-Research evaluation of acoustic classification pipelines (call-type:
-whistle / click / burst-pulse / ambient) and similarity search, on
-labelled recordings with session-grouped evaluation, plus multi-species
-transfer learning via frozen Perch 2.0 ONNX embeddings and ocean-basin
-geographic/seasonal priors. **Not** a certified regulatory compliance tool.
+Research evaluation of acoustic classification pipelines (5-class repertoire:
+tonal whistle / burst-pulse / feeding buzz / click train / overlapping chorus),
+SIGID signature-whistle clustering, turn-taking permutation statistics,
+bioacoustic syntax/information theory, multi-species transfer learning via
+frozen Perch 2.0 ONNX embeddings, and ocean-basin geographic/seasonal priors.
+**Not** a certified regulatory compliance tool and **never** a literal English
+dolphin translator (all social/behavioral cues are literature-grounded acoustic
+correlates).
 
 ## Training data (current build)
 Two tracks, never mixed:
