@@ -198,14 +198,12 @@ Top sources this platform depends on:
 
 ```bibtex
 @misc{dolphin_acoustic_intelligence,
-  author = {DELPHINUS contributors},
-  title  = {Dolphin Acoustic Intelligence: leakage-proof classification
-            and similarity search for dolphin vocalisations},
+  author = {Saravanan, Anbu},
+  title  = {DELPHINUS: Open-Source Infrastructure for Leakage-Proof Cetacean Bioacoustics, ONNX Edge Inference, and Pod Communication Analysis},
   version = {2.0.0},
   year   = {2026},
   howpublished = {\url{https://github.com/Alphalite07/Animal-Classifier}},
-  note   = {Underlying literature: research/references.json (canonical registry);
-            human-readable list: research/REFERENCES.md; BibTeX: research/references.bib}
+  note   = {ORCID: https://orcid.org/0009-0009-1770-7700; underlying literature: research/references.json (canonical registry), research/REFERENCES.md, research/references.bib}
 }
 ```
 

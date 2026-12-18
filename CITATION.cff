@@ -3,7 +3,9 @@ message: "If you use this repository, please cite the software and the underlyin
 title: "Dolphin Acoustic Intelligence — Classification and Similarity Search Platform"
 type: software
 authors:
-  - family-names: "Dolphin Acoustic Intelligence contributors"
+  - family-names: "Saravanan"
+    given-names: "Anbu"
+    orcid: "https://orcid.org/0009-0009-1770-7700"
 license: MIT
 keywords:
   - marine bioacoustics

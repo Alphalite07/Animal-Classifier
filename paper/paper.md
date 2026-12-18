@@ -9,11 +9,12 @@ tags:
   - ONNX
   - signature whistles
 authors:
-  # Replace with real author name & ORCID before JOSS submission
-  - name: DELPHINUS Contributors
+  - name: Anbu Saravanan
+    orcid: 0009-0009-1770-7700
+    corresponding: true
     affiliation: 1
 affiliations:
-  - name: Independent Open-Source Bioacoustics Project
+  - name: Independent Researcher
     index: 1
 date: 18 December 2026
 bibliography: paper.bib
