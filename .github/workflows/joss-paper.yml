@@ -5,9 +5,11 @@ on:
   push:
     paths:
       - "paper/**"
+      - ".github/workflows/joss-paper.yml"
   pull_request:
     paths:
       - "paper/**"
+      - ".github/workflows/joss-paper.yml"
 
 jobs:
   build_joss_pdf:
@@ -16,10 +18,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Compile paper/paper.md via openjournals/inara
-        uses: openjournals/inara@v0.1.8
-        with:
-          paper-path: paper/paper.md
-          journal: joss
+        run: |
+          docker run --rm \
+            --volume "${{ github.workspace }}/paper:/data" \
+            --user "$(id -u):$(id -g)" \
+            --env JOURNAL=joss \
+            openjournals/inara
+          test -f paper/paper.pdf
       - name: Upload compiled JOSS PDF artifact
         uses: actions/upload-artifact@v4
         with:

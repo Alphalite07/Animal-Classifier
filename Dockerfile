@@ -4,7 +4,7 @@
 # Public deployments: docker run -e DELPHINUS_PUBLIC_DEMO=1 -p 8000:8000 …
 
 # --- stage 1: frontend build ---
-FROM node:20-slim AS webbuild
+FROM node:22-slim AS webbuild
 WORKDIR /build
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
