@@ -24,13 +24,44 @@ jobs:
             onnxruntime onnx fastapi uvicorn httpx2 python-multipart pyyaml pytest
       - name: Syntax check
         run: python -m py_compile $(git ls-files '*.py' | tr '\n' ' ')
-      - name: Build React UI (web/) + static GitHub Pages bundle
+      - name: Build & test React UI (web/) + static GitHub Pages bundle
         working-directory: web
         run: |
           python ../scripts/sync_demo_data.py
           npm ci
+          npm test
           npx tsc --noEmit
           npm run build
           npm run build:pages
       - name: Tests (0 failed, 0 skipped)
         run: pytest -v
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build DELPHINUS Docker image
+        run: docker build -t delphinus:ci .
+      - name: Smoke-test public-demo container (/api/health & 403 open-local)
+        run: |
+          docker run -d --name delphinus_ci -e DELPHINUS_PUBLIC_DEMO=1 -p 8000:8000 delphinus:ci
+          trap 'docker rm -f delphinus_ci >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8000/api/health > /tmp/health.json; then
+              break
+            fi
+            sleep 1
+          done
+          cat /tmp/health.json
+          python3 -c '
+          import json
+          h = json.load(open("/tmp/health.json"))
+          assert h["status"] == "ok", h
+          assert h["version"] == "2.0.0", h
+          assert h["public_demo"] is True, h
+          assert h["open_local_allowed"] is False, h
+          print("Docker /api/health smoke PASS")
+          '
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" -d '{"path":"/etc/passwd"}' http://localhost:8000/api/audio/open-local)
+          echo "open-local HTTP status: $STATUS"
+          test "$STATUS" -eq 403

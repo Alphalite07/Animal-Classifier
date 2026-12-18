@@ -204,6 +204,11 @@ def classify_call_window(
         }
 
     rms = float(np.sqrt(np.mean(y_clean ** 2) + 1e-12))
+    peak_raw = float(np.max(np.abs(y_clean)))
+    if peak_raw > 1e-6 and peak_raw < 0.2:
+        # Gain-normalize quiet unamplified hydrophone windows (e.g. -65 dBFS) without altering SNR
+        y_clean = (y_clean / peak_raw * 0.5).astype(np.float32)
+        rms = float(np.sqrt(np.mean(y_clean ** 2) + 1e-12))
     crest = float(np.max(np.abs(y_clean))) / (rms + 1e-12)
     n_fft = min(1024, max(256, 1 << int(np.floor(np.log2(len(y_clean))))))
     hop = max(64, n_fft // 4)
@@ -235,7 +240,7 @@ def classify_call_window(
     call_type = "ambient_noise"
     conf = 0.70
 
-    if rms < 0.008 or (hi_ratio < 0.12 and n_impulses < 3 and tonal_prom < 4.5):
+    if peak_raw < 1e-4 or rms < 1e-4 or (hi_ratio < 0.12 and n_impulses < 3 and tonal_prom < 4.5):
         call_type = "ambient_noise"
         conf = 0.88
     elif n_impulses >= 6 and ici_med_ms is not None and ici_med_ms < 10.0 and pulse_rate_hz >= 100.0:
@@ -312,6 +317,9 @@ def decompose_recording(
     y_clean = remove_dc(np.asarray(y, dtype=np.float32).reshape(-1))
     if len(y_clean) == 0 or sr <= 0:
         return []
+    peak_all = float(np.max(np.abs(y_clean)))
+    if peak_all > 1e-5 and peak_all < 0.25:
+        y_clean = (y_clean / peak_all * 0.8).astype(np.float32)
 
     dur_s = len(y_clean) / sr
     if dur_s <= win_s * 1.25:

@@ -354,3 +354,52 @@ def test_ethogram_mi_fdr_open_ocean_xml_and_joss_paper():
         assert k in fm and fm[k]
     assert fm["bibliography"] == "paper.bib"
     assert os.path.isfile(os.path.join(repo, "paper", "paper.bib"))
+
+
+# --------------------------------------------------------- 9. Perch 2.0 Bundled Head & JOSS Citations
+def test_perch_head_weights_registry_and_health():
+    from fastapi.testclient import TestClient
+    from api.main import app
+    from models.registry import PerchOpenWhistleHead, PERCH_HEAD_PATH
+
+    assert os.path.isfile(PERCH_HEAD_PATH)
+    assert os.path.getsize(PERCH_HEAD_PATH) < 50 * 1024  # compact < 50 KB
+    head = PerchOpenWhistleHead(verify_sha256=True)
+    assert head.classes_ == ["noise", "whistle"]
+    rng = np.random.default_rng(123)
+    probs = head.predict_proba(rng.normal(size=(2, 1536)).astype(np.float32))
+    assert probs.shape == (2, 2)
+    assert np.all(np.isfinite(probs)) and np.all(probs >= 0.0)
+    assert np.allclose(probs.sum(axis=1), 1.0, atol=1e-5)
+
+    client = TestClient(app)
+    r = client.get("/api/health")
+    assert r.status_code == 200
+    w = r.json()["weights"]
+    assert w["perch2_openwhistle_head_bundled"] is True
+    assert w["perch2_openwhistle_head_sha256"]
+
+
+def test_joss_paper_citations_and_word_count():
+    import re
+
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    paper_md = open(os.path.join(repo, "paper", "paper.md"), encoding="utf-8").read()
+    paper_bib = open(os.path.join(repo, "paper", "paper.bib"), encoding="utf-8").read()
+
+    # Every [@citekey] (including semicolon-separated multi-citations) must exist in paper.bib
+    bib_keys = set(re.findall(r"@\w+\{([^,\s]+),", paper_bib))
+    cite_blocks = re.findall(r"\[([^\]]*@[^\]]+)\]", paper_md)
+    used_keys = set()
+    for blk in cite_blocks:
+        for k in re.findall(r"@([A-Za-z0-9_:-]+)", blk):
+            used_keys.add(k)
+    assert len(used_keys) >= 10
+    missing = sorted(used_keys - bib_keys)
+    assert not missing, f"Missing citation keys in paper/paper.bib: {missing}"
+
+    # JOSS manuscript body word count check (~700–1,800 words)
+    body = paper_md.split("---", 2)[2]
+    words = re.findall(r"\b[A-Za-z0-9_'-]+\b", body)
+    assert 600 <= len(words) <= 1800, f"Unexpected JOSS paper word count: {len(words)}"
+

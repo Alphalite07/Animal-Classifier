@@ -9,6 +9,7 @@ tags:
   - ONNX
   - signature whistles
 authors:
+  # Replace with real author name & ORCID before JOSS submission
   - name: DELPHINUS Contributors
     affiliation: 1
 affiliations:
@@ -66,6 +67,6 @@ Beyond classification, DELPHINUS `v2.0.0` provides deterministic modules for cet
 - **Pure-Contour FM Resynthesis & Pod Passports (`acoustics/resynthesis.py`, `social/passports.py`):** phase-continuous FM contour reconstruction (with explicit MMPA ethics notices prohibiting unpermitted wild playback) and `< 25 KB` zero-audio `.passport.json` files enabling cross-deployment individual re-identification and dialect distance matrices.
 - **Open-Ocean S3 Connector (`datasets/open_ocean.py`):** SSRF-allowlisted, zero-`boto3` public AWS Open Data connector for Orcasound [@orcasound2024], MBARI MARS [@mbarimars2024], and NOAA NCEI archives.
 
-All mathematical, acoustic-physics, and statistical invariants are verified automatically in continuous integration across Python and TypeScript.
+All mathematical, acoustic-physics, and statistical invariants are verified automatically in continuous integration across Python and TypeScript, and a real-audio field telemetry case study on genuine 96 kHz OpenWhistle sessions (including hydrophone gain-invariance calibration and honest sample-size limitations) is documented in `research/WILD_CASE_STUDY.md`.
 
 # References

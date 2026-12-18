@@ -250,9 +250,10 @@ def health():
 
 @app.get("/api/health")
 def api_health():
-    """Expanded health (v1.2.0): version, active runtime, weights provenance, backbones, basins."""
+    """Expanded health (v2.0.0): version, active runtime, weights provenance, backbones, basins."""
     from models.onnx_runtime import onnx_available
     from models.multispecies import list_backbones
+    from models.registry import weights_provenance_summary
 
     ort_clf = _load_onnx()
     cnn = _load_cnn()
@@ -267,12 +268,18 @@ def api_health():
         basins_count = len(_get_basin_filter().list_basins())
     except Exception:
         basins_count = 0
+    reg_info = {}
+    try:
+        reg_info = weights_provenance_summary()
+    except Exception:
+        reg_info = {}
     return {"status": "ok", "version": VERSION, "classes": CLASSES, "presets": list(PRESETS),
             "runtime": runtime, "onnx_available": onnx_available(),
             "public_demo": PUBLIC_DEMO, "open_local_allowed": OPEN_LOCAL_ALLOWED,
             "weights": {"cnn_loaded": cnn is not None, "onnx_loaded": ort_clf is not None,
                         "provenance": WEIGHTS_PROVENANCE,
-                        "checkpoint": "checkpoints/small_cnn.pt"},
+                        "checkpoint": "checkpoints/small_cnn.pt",
+                        **reg_info},
             "backbones": list_backbones(), "basins_count": basins_count,
             "references_count": refs, "uploads_in_store": len(_store),
             "active_jobs": sum(1 for j in _jobs.values() if j.get("status") == "running")}

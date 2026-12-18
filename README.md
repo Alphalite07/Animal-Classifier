@@ -1,11 +1,12 @@
-# Dolphin Acoustic Intelligence
+# DELPHINUS
 
 [![CI](https://github.com/Alphalite07/Animal-Classifier/actions/workflows/ci.yml/badge.svg)](https://github.com/Alphalite07/Animal-Classifier/actions/workflows/ci.yml)
+[![GitHub Pages](https://github.com/Alphalite07/Animal-Classifier/actions/workflows/pages.yml/badge.svg)](https://alphalite07.github.io/Animal-Classifier/)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0EA5E9)](https://alphalite07.github.io/Animal-Classifier/)
 ![Version](https://img.shields.io/badge/version-2.0.0-blue)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
-![Tests](https://img.shields.io/badge/tests-73%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-75%20passing-brightgreen)
 
 **DELPHINUS v2.0.0** is an open-source cetacean communication & pod intelligence
 platform for dolphin call-type decomposition, **SIGID signature-whistle voice
@@ -19,17 +20,20 @@ only for controlled ablation. Social/behavioral outputs always show exact
 acoustic telemetry and literature citations—**never** speculative English
 translations.
 
-![Architecture & Design Rationale — evidence-backed engineering decisions and end-to-end streaming flow](docs/screenshots/architecture_1440.png)
+![Interactive Browser Demo — 100% client-side Web Audio spectrogram, whistle contours, ocean-basin selector, and synced benchmarks](docs/screenshots/live_demo_1440.png)
 
-*Architecture & Design Rationale (`v2.0.0`) — why each method was chosen, backed by measured `reports/` benchmarks and peer-reviewed literature.*
+*Interactive Live Demo ([alphalite07.github.io/Animal-Classifier](https://alphalite07.github.io/Animal-Classifier/)) — 100% client-side Web Audio FFT spectrograms, whistle contour tracking, `0.25×` time-expansion playback, and live synced Perch 2.0 / ONNX benchmarks.*
 
 ![Pod Intelligence — SIGID signature whistles, 2D clickable Sound Atlas, directed social graph, permutation test, and Markov/entropy syntax](docs/screenshots/pod_intelligence_1440.png)
 
 *Pod Intelligence (`v2.0.0`) — SIGID signature whistle discovery, clickable 2D Sound Atlas, directed turn-taking social graph with permutation `p`-value, Markov transitions, and Shannon entropy (`H₁`/`H₂`).*
 
-![Interactive Browser Demo — 100% client-side Web Audio spectrogram, whistle contours, ocean-basin selector, and synced benchmarks](docs/screenshots/live_demo_1440.png)
+<details>
+<summary>More screenshots (Architecture &amp; Rationale, Simple Mode, Research DSP Mode, Benchmarks)</summary>
 
-*Interactive Live Demo ([alphalite07.github.io/Animal-Classifier](https://alphalite07.github.io/Animal-Classifier/)) — 100% client-side Web Audio FFT spectrograms, whistle contour tracking, `0.25×` time-expansion playback, and live synced Perch 2.0 / ONNX benchmarks.*
+![Architecture & Design Rationale — evidence-backed engineering decisions and end-to-end streaming flow](docs/screenshots/architecture_1440.png)
+
+*Architecture & Design Rationale (`v2.0.0`) — why each method was chosen, backed by measured `reports/` benchmarks and peer-reviewed literature.*
 
 ![Simple mode — whistle detected: full spectrogram with the swept whistle, audio-health badge, and the plain-English verdict](docs/screenshots/simple_scanned_1440.png)
 
@@ -43,14 +47,21 @@ translations.
 
 *Benchmarks — real OpenWhistle grouped-CV table plus the Nyquist capture-rate ablation (96/48/24/22.05 kHz).*
 
-## Pipeline
+</details>
+
+## Pipeline (`v2.0.0`)
 
 ```
-WAV (native SR logged) -> resample -> band-pass -> RMS norm -> 2 s segment
-  -> log-mel / PCEN spectrogram -> SmallCNN | CNN-Transformer | foundation probe
-  -> calibration (temperature scaling) -> selective abstention (risk-coverage)
-Evaluation: StratifiedGroupKFold by recording session + leakage diagnostic
-            (grouped vs random split gap, Frey 2026 doi:10.32942/x2p68x)
+500 MB+ Hydrophone Audio / Open-Ocean AWS S3 (Orcasound · MBARI MARS · NOAA NCEI)
+  -> 4 MB Chunked Disk Streaming + Audio Health (DC Removal, SNR, Clipping, Nyquist)
+  -> Zero-PyTorch ONNX Edge Runtime (Perch 2.0 ONNX 0.865 | ONNX FP32 1.56x | SmallCNN)
+     + Temperature Calibration & Ocean-Basin / Seasonal Species Priors
+  -> Pod Intelligence & Communication Lab:
+       5-Class Repertoire | SIGID DTW Voices | 1,000x Permutation Turn-Taking Graph
+       Language Laws (H1/H2, Zipf Brevity, Menzerath-Altmann, Sainburg I(lag))
+       Ethogram MI/FDR Grounding | Pure-Contour FM Resynthesis
+  -> Standardized Exports: Enriched Raven Pro .txt | GraphML | <25 KB Pod Passports | Segments .zip
+Evaluation: StratifiedGroupKFold by recording session + leakage diagnostic (Frey 2026)
 ```
 
 ## Benchmarks (auto-generated: research/RESULTS_TABLE.md)
@@ -91,7 +102,8 @@ pip install -r requirements.txt
 cd web && npm ci && npm run build && cd ..   # React UI -> web/dist
 python run.py                                # app at http://localhost:8000 (Simple mode by default)
 python run.py --open                         # optional: also open your browser
-python -m pytest -q                          # 73 tests
+python -m pytest -q                          # 75 Python tests
+cd web && npm test && cd ..                  # 5 TypeScript DSP/export tests
 ```
 
 **Docker** (v2.0.0): `docker build -t delphinus:2.0.0 .` then
@@ -151,11 +163,12 @@ python scripts/foundation_benchmark.py
 ## Key scientific & dataset references
 
 Every citation is verified against its publisher record and states where it is
-used in this codebase. Full registry (49 references, 6 categories):
+used in this codebase. Full registry (68 references, 6 categories):
 [`research/references.json`](research/references.json) ·
 [REFERENCES.md](research/REFERENCES.md) ·
 [`research/references.bib`](research/references.bib) (BibTeX) ·
-[PAPER_DATABASE.md](research/PAPER_DATABASE.md). In-app: **Benchmarks →
+[PAPER_DATABASE.md](research/PAPER_DATABASE.md) ·
+[WILD_CASE_STUDY.md](research/WILD_CASE_STUDY.md). In-app: **Benchmarks →
 Scientific References & Attribution** (`GET /api/references`).
 
 Top sources this platform depends on:
