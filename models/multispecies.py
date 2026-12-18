@@ -189,8 +189,18 @@ class Perch2OnnxProbeBackbone(CetaceanBackbone):
     def embed(self, waveforms: Sequence[np.ndarray], native_sr: int) -> np.ndarray:
         return self.extractor.embed(waveforms, native_sr, time_expand=self.time_expand)
 
+    def load_bundled_openwhistle_head(self) -> bool:
+        """Load the shipped SHA-256 verified OpenWhistle Perch 2.0 linear probe head (0.865 bal-acc)."""
+        from models.registry import PERCH_HEAD_PATH, PerchOpenWhistleHead
+
+        if os.path.isfile(PERCH_HEAD_PATH):
+            self._head = PerchOpenWhistleHead(PERCH_HEAD_PATH, verify_sha256=True)
+            self.classes = list(self._head.classes_)
+            return True
+        return False
+
     def predict_proba(self, waveforms: Sequence[np.ndarray], native_sr: int) -> np.ndarray:
-        if self._head is None:
+        if self._head is None and not self.load_bundled_openwhistle_head():
             raise RuntimeError("Perch2OnnxProbeBackbone linear head is not fitted yet — call fit_linear_head() first.")
         emb = self.embed(waveforms, native_sr)
         return self._head.predict_proba(emb).astype(np.float32)
