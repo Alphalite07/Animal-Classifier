@@ -382,10 +382,32 @@ def test_perch_head_weights_registry_and_health():
 
 def test_joss_paper_citations_and_word_count():
     import re
+    import yaml
 
     repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     paper_md = open(os.path.join(repo, "paper", "paper.md"), encoding="utf-8").read()
     paper_bib = open(os.path.join(repo, "paper", "paper.bib"), encoding="utf-8").read()
+
+    # Validate YAML frontmatter: %e %B %Y date format and verified ORCID
+    parts = paper_md.split("---", 2)
+    fm = yaml.safe_load(parts[1])
+    assert re.match(r"^\s*\d{1,2}\s+[A-Z][a-z]+\s+\d{4}$", str(fm["date"])), f"Bad date format: {fm['date']}"
+    assert fm["authors"][0]["orcid"] == "0009-0009-1770-7700"
+
+    # All 8 mandatory 2026 JOSS top-level sections in exact order
+    body = parts[2]
+    headings = re.findall(r"^# .+", body, flags=re.M)
+    expected_headings = [
+        "# Summary",
+        "# Statement of need",
+        "# State of the field",
+        "# Software design",
+        "# Research impact statement",
+        "# AI usage disclosure",
+        "# Acknowledgements",
+        "# References",
+    ]
+    assert headings == expected_headings, f"Expected {expected_headings}, got {headings}"
 
     # Every [@citekey] (including semicolon-separated multi-citations) must exist in paper.bib
     bib_keys = set(re.findall(r"@\w+\{([^,\s]+),", paper_bib))
@@ -398,8 +420,7 @@ def test_joss_paper_citations_and_word_count():
     missing = sorted(used_keys - bib_keys)
     assert not missing, f"Missing citation keys in paper/paper.bib: {missing}"
 
-    # JOSS manuscript body word count check (~700–1,800 words)
-    body = paper_md.split("---", 2)[2]
+    # Strict 2026 JOSS manuscript body word count (750-1,750 words)
     words = re.findall(r"\b[A-Za-z0-9_'-]+\b", body)
-    assert 600 <= len(words) <= 1800, f"Unexpected JOSS paper word count: {len(words)}"
+    assert 750 <= len(words) <= 1750, f"Unexpected JOSS paper word count: {len(words)}"
 

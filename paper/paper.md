@@ -16,7 +16,7 @@ authors:
 affiliations:
   - name: Independent Researcher
     index: 1
-date: 18 December 2026
+date: 20 December 2026
 bibliography: paper.bib
 ---
 
@@ -71,11 +71,11 @@ DELPHINUS provides a reproducible, leakage-audited benchmark reference and an im
 | SmallCNN log-mel | 0.613 | 0.612 | 0.107 | 0.564 | — |
 | OpenWhistle-Wav2Vec2 probe (16 kHz) | 0.535 | 0.535 | 0.315 | 0.767 | — |
 
-Perch 2.0 ONNX outperforms the RandomForest baseline by +23.1 pp (exact two-sided McNemar $p = 6.84 \times 10^{-19}$, 139 vs. 28 discordant clips, 22.2 ms/clip CPU) and outperforms the speech-pretrained Wav2Vec2 probe (+33.0 pp), consistent with Nyquist physics (32 kHz / 16 kHz Nyquist preserves core bottlenose whistle contours vs. 8 kHz truncation). A compact, SHA-256 verified OpenWhistle linear probe head (`38.5 KB`) is bundled directly in the repository for immediate local inference, alongside a real-audio 96 kHz field telemetry case study (`research/WILD_CASE_STUDY.md`), a zero-install interactive browser demo, 68 verified literature references, and 80 automated tests (75 Python + 5 TypeScript) enforcing acoustic-physics and statistical invariants in CI.
+Perch 2.0 ONNX outperforms the RandomForest baseline by +23.1 pp (exact two-sided McNemar $p = 6.84 \times 10^{-19}$, 139 vs. 28 discordant clips, 22.2 ms/clip CPU) and outperforms the speech-pretrained Wav2Vec2 probe (+33.0 pp), consistent with Nyquist physics (32 kHz / 16 kHz Nyquist preserves core bottlenose whistle contours vs. 8 kHz truncation). Reproducible materials shipped in the repository include a compact, SHA-256 verified OpenWhistle linear probe head (`38.5 KB`) for local inference, a real-audio 96 kHz field telemetry case study (`research/WILD_CASE_STUDY.md`), CLI batch and segment-slicing workflows (`batch_scan.py`, `extract_segments.py`, `export_onnx.py`), a zero-install interactive browser demo, 68 verified literature references, and 80 automated tests (75 Python + 5 TypeScript) enforcing acoustic-physics and statistical invariants in CI. External research-group adoption and downstream field deployment are ongoing prior to formal submission.
 
 # AI usage disclosure
 
-Generative AI coding assistance (Google Antigravity / Gemini models) was used during development to assist with code scaffolding, frontend component implementation, automated test generation, and drafting documentation and manuscript prose. All scientific problem framing, architectural trade-offs, dataset selection, and evaluation protocols were directed by the human author, who reviewed, executed, and verified all code, mathematical and physical invariant tests, real OpenWhistle benchmarks, live browser QA checks, and peer-reviewed bibliography records (`research/references.json`) prior to release.
+Generative AI coding and documentation assistance (Google Antigravity / Gemini models) was used during development for Python and TypeScript code scaffolding, frontend component implementation, unit-test generation, and drafting documentation and manuscript prose. The human author directed the system architecture, scientific problem framing, dataset selection, and evaluation protocols, verified all real-audio OpenWhistle and hydrophone runs, reviewed all code, tests, and bibliography records (`research/references.json`), and assumes full scientific responsibility for the software and manuscript.
 
 # Acknowledgements
 

@@ -13,7 +13,7 @@ platform for dolphin call-type decomposition, **SIGID signature-whistle voice
 discovery**, statistically tested **turn-taking conversations**, **bioacoustic
 syntax / information theory**, acoustic similarity search, and **leakage-proof
 evaluation** (session-grouped CV), grounded in **68 peer-reviewed citations**
-([research/](research/)) and accompanied by a JOSS submission manuscript
+([research/](research/)) and accompanied by a draft software manuscript
 ([paper/paper.md](paper/paper.md)). Benchmarks run on both **real OpenWhistle
 hydrophone audio** (CC BY 4.0) and a clearly labelled **simulated** suite used
 only for controlled ablation. Social/behavioral outputs always show exact
@@ -122,7 +122,7 @@ Pro export — every metric from `research/` is unchanged.
 - **Turn-Taking Conversations & Permutation Null Test (`social/conversations.py`):** call-and-response latency (`0.15–3.0 s`), vocal copying detection (King & Janik 2013), directed social graph + **GraphML export** (`GET /api/audio/{id}/social.graphml`), and a 500× shuffled-interval permutation test reporting `z_score` and empirical `p_value`.
 - **Bioacoustic Syntax, Language Laws, Ethogram Grounding, Novelty & 2D Sound Atlas (`social/linguistics.py`, `social/ethogram.py`, `social/context.py`):** Markov transition matrix, Shannon `H₁`/`H₂` & redundancy, **Zipf's Law of Brevity**, **Menzerath–Altmann Law**, **Sainburg `I(lag)` MI decay** (Exponential vs. Power-law AIC), **Ethogram CSV Semantic Grounding** (Lift, `I(Motif; Behavior)` bits, exact permutation `p`, Benjamini–Hochberg FDR `q`), pure-NumPy 2D PCA Sound Atlas, behavioral context timeline, and v2-enriched Raven Pro export (`Voice_ID`, `Call_Type`).
 - **Pure-Contour FM Resynthesis, Decentralized Pod Passports & Open-Ocean S3 Connector (`acoustics/resynthesis.py`, `social/passports.py`, `datasets/open_ocean.py`):** phase-continuous FM contour resynthesis (`GET /api/audio/{id}/resynthesize`, with MMPA ethics notice), compact `< 25 KB` zero-audio `.passport.json` export & cross-deployment individual re-identification (`POST /api/passports/compare`), and zero-`boto3` SSRF-allowlisted AWS Open Data connector for Orcasound, MBARI MARS, and NOAA NCEI (`scripts/fetch_ocean_clip.py`).
-- **`Pod Intelligence` + `Architecture` UI Tabs, JOSS Paper & Live Demo:** 1-click **18 s Multi-Voice Pod Dialogue** preset, clickable 2D Sound Atlas, directed social graph, interactive **Why We Chose This Architecture** tab, JOSS manuscript ([paper/paper.md](paper/paper.md)), and 100% client-side GitHub Pages Live Demo ([alphalite07.github.io/Animal-Classifier](https://alphalite07.github.io/Animal-Classifier/)). Cited alongside independent field context such as Google DeepMind's DolphinGemma (2025).
+- **`Pod Intelligence` + `Architecture` UI Tabs, Draft Manuscript & Live Demo:** 1-click **18 s Multi-Voice Pod Dialogue** preset, clickable 2D Sound Atlas, directed social graph, interactive **Why We Chose This Architecture** tab, draft software manuscript ([paper/paper.md](paper/paper.md)), and 100% client-side GitHub Pages Live Demo ([alphalite07.github.io/Animal-Classifier](https://alphalite07.github.io/Animal-Classifier/)). Cited alongside independent field context such as Google DeepMind's DolphinGemma (2025).
 
 Recordings open on the **whole timeline** (Fit All), never trapped in a
 4-second window — 500 MB+ files stream from disk without loading into memory.
